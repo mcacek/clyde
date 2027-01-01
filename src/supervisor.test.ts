@@ -81,7 +81,11 @@ describe('Supervisor', () => {
     it('reports a clean exit as stopped', async () => {
         setup('exit 0');
         await supervisor.start('svc');
-        await until(() => expect(state().status).toBe('stopped'));
+        await until(() => expect(state()).toMatchObject({ status: 'stopped', lastRun: { exitCode: 0 } }));
+        const { lastRun } = state();
+        expect(lastRun!.finishedAt).toBeGreaterThanOrEqual(lastRun!.startedAt - 50); // file times are coarser
+        relaunch();
+        expect(state().lastRun).toEqual(lastRun);
     });
 
     it('force-kills a service that ignores SIGTERM', async () => {
@@ -143,7 +147,7 @@ describe('after a relaunch', () => {
         setup('sleep 0.2; echo boom; exit 7');
         await supervisor.start('svc');
         supervisor.dispose();
-        await until(() => expect(store.exitCode('svc')).toBe(7));
+        await until(() => expect(store.exit('svc')?.code).toBe(7));
         await until(() => {
             relaunch();
             expect(state()).toMatchObject({ status: 'crashed', error: 'exit code 7', lastOutput: 'boom' });

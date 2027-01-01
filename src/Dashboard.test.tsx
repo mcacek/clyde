@@ -2,7 +2,7 @@
 import { render, type TestInstance } from '@termuijs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dashboard, formatDuration } from './Dashboard';
-import type { ServiceDraft } from './config-editor';
+import type { EntryDraft } from './config-editor';
 import type { ServiceState } from './supervisor';
 
 function service(name: string, patch: Partial<ServiceState> = {}): ServiceState {
@@ -16,13 +16,15 @@ let log: string;
 const start = vi.fn(async (_name: string) => {});
 const stop = vi.fn(async (_name: string) => {});
 const restart = vi.fn(async (_name: string) => {});
+const runScript = vi.fn(async (_name: string) => {});
+const stopScript = vi.fn(async (_name: string) => {});
 const onQuit = vi.fn();
 const editor = {
     projectName: 'Shop',
     baseDir: '/shop',
-    loadService: vi.fn((name: string): ServiceDraft => ({ name, command: 'pnpm dev', cwd: './api', port: '3000', env: ['A=1'] })),
-    saveService: vi.fn((_original: string | null, _draft: ServiceDraft) => {}),
-    deleteService: vi.fn(async (_name: string) => {}),
+    load: vi.fn((_kind: string, name: string): EntryDraft => ({ name, command: 'pnpm dev', cwd: './api', port: '3000', env: ['A=1'] })),
+    save: vi.fn((_kind: string, _original: string | null, _draft: EntryDraft) => {}),
+    remove: vi.fn(async (_kind: string, _name: string) => {}),
     renameProject: vi.fn((_name: string) => {}),
 };
 
@@ -45,7 +47,22 @@ beforeEach(() => {
         restart,
         readLog: () => log,
     };
-    screen = render(<Dashboard services={services} editor={editor} onQuit={onQuit} />, { width: 80, height: 24 });
+    const now = Date.now();
+    const scriptStates = [
+        service('migrate', { lastRun: { startedAt: now - 70_000, finishedAt: now - 60_500, exitCode: 0 }, lastOutput: 'ok' }),
+        service('seed', { status: 'crashed', error: 'exit code 2', lastRun: { startedAt: now - 9_000, finishedAt: now - 8_500, exitCode: 2 } }),
+        service('backup', { status: 'running', pid: 7, startedAt: now - 3_000 }),
+        service('lint'),
+    ];
+    const scripts = {
+        ...services,
+        getStates: () => scriptStates,
+        subscribe: () => () => {},
+        start: runScript,
+        stop: stopScript,
+        readLog: () => 'script output\n',
+    };
+    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} onQuit={onQuit} />, { width: 80, height: 24 });
 });
 afterEach(() => screen.unmount());
 
@@ -140,21 +157,21 @@ describe('editing', () => {
         screen.pressKeys(['down', 'down', 'down', 'down']);
         type('B=x=y');
         screen.fireKey('enter');
-        expect(editor.saveService.mock.calls).toEqual([
-            ['api', { name: 'api', command: 'pnpm dev --q', cwd: './api', port: '3000', env: ['A=1', 'B=x=y', ''] }],
+        expect(editor.save.mock.calls).toEqual([
+            ['services', 'api', { name: 'api', command: 'pnpm dev --q', cwd: './api', port: '3000', env: ['A=1', 'B=x=y', ''] }],
         ]);
         expect(onQuit).not.toHaveBeenCalled();
         expect(line('Shop')).toBeTruthy();
     });
 
     it('keeps the form open and shows why saving failed', () => {
-        editor.saveService.mockImplementationOnce(() => { throw new Error('Name is required'); });
+        editor.save.mockImplementationOnce(() => { throw new Error('Name is required'); });
         screen.fireKey('n');
         type('x');
         screen.fireKey('enter');
         expect(line('Name is required')).toBeTruthy();
         expect(line('New service')).toBeTruthy();
-        expect(editor.saveService.mock.calls[0]![0]).toBeNull();
+        expect(editor.save.mock.calls[0]![1]).toBeNull();
         screen.fireKey('escape');
         expect(line('Shop')).toBeTruthy();
     });
@@ -164,10 +181,10 @@ describe('editing', () => {
         expect(line('Delete api?')).toBeTruthy();
         expect(screen.renderToString()).toContain('will be stopped first');
         screen.fireKey('n');
-        expect(editor.deleteService).not.toHaveBeenCalled();
+        expect(editor.remove).not.toHaveBeenCalled();
         screen.fireKey('d');
         screen.fireKey('y');
-        expect(editor.deleteService.mock.calls).toEqual([['api']]);
+        expect(editor.remove.mock.calls).toEqual([['services', 'api']]);
     });
 
     it('renames the project', () => {
@@ -178,7 +195,7 @@ describe('editing', () => {
     });
 
     it('explains when a service cannot be edited, and when it needs a restart', async () => {
-        editor.loadService.mockImplementationOnce(() => { throw new Error('not in the config'); });
+        editor.load.mockImplementationOnce(() => { throw new Error('not in the config'); });
         screen.fireKey('e');
         expect(line('not in the config')).toBeTruthy();
         screen.fireKey('l');
@@ -196,6 +213,55 @@ describe('editing', () => {
         await screen.waitFor(() => expect(line('Press n to add one')).toBeTruthy());
         screen.pressKeys(['s', 'r', 'l', 'e', 'd', 'enter']);
         expect(line('Press n to add one')).toBeTruthy();
+    });
+});
+
+describe('scripts tab', () => {
+    beforeEach(() => screen.fireKey('tab'));
+
+    it('shows how each script last ended', () => {
+        expect(line('Shop')).toContain('[Scripts]');
+        expect(line('Shop')).toContain('1/4 running, 1 failed');
+        expect(line('√ migrate')).toMatch(/done\s+9s\s+1m 0s ago/);
+        expect(line('× seed')).toMatch(/failed\s+0s\s+8s ago/);
+        expect(line('● backup')).toMatch(/running\s+3s\s+-/);
+        expect(line('○ lint')).toMatch(/ready\s+-\s+-/);
+    });
+
+    it('runs a script and shows its output', () => {
+        screen.fireKey('enter');
+        expect(runScript.mock.calls).toEqual([['migrate']]);
+        expect(line('migrate logs')).toContain('done');
+        expect(line('script output')).toBeTruthy();
+        screen.fireKey('escape');
+        expect(line('Shop')).toContain('[Scripts]');
+    });
+
+    it('stops a running script, and has no bulk actions', () => {
+        screen.pressKeys(['a', 'x', 'r']);
+        expect(runScript).not.toHaveBeenCalled();
+        expect(stopScript).not.toHaveBeenCalled();
+        screen.pressKeys(['down', 'down', 's']);
+        expect(stopScript.mock.calls).toEqual([['backup']]);
+        expect(stop).not.toHaveBeenCalled();
+    });
+
+    it('edits scripts without a port', () => {
+        screen.fireKey('n');
+        expect(line('New script')).toBeTruthy();
+        expect(line('Port')).toBe('');
+        screen.typeText('x');
+        screen.fireKey('enter');
+        expect(editor.save.mock.calls).toEqual([['scripts', null, { name: 'x', command: '', cwd: '', port: '', env: [''] }]]);
+    });
+
+    it('remembers the selection of each tab', async () => {
+        screen.fireKey('down');
+        screen.fireKey('tab');
+        expect(line('Shop')).toContain('[Services]');
+        await screen.waitFor(() => expect(line('● api')).toContain('›'));
+        screen.fireKey('tab');
+        await screen.waitFor(() => expect(line('× seed')).toContain('›'));
     });
 });
 

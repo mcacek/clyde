@@ -1,4 +1,5 @@
 /** @jsxImportSource @termuijs/jsx */
+import { join } from 'node:path';
 import { getCurrentApp, render, unmountAll } from '@termuijs/jsx';
 import { ConfigError, loadProject, type LoadedProject } from './config';
 import { ConfigFileEditor } from './config-editor';
@@ -17,18 +18,23 @@ function loadOrExit(path: string): LoadedProject {
 }
 
 const project = loadOrExit(process.argv[2] ?? '.');
-const supervisor = new Supervisor(project.services, new RunStore(projectStateDir(project.file)));
-const editor = new ConfigFileEditor(project.file, project.name, supervisor);
+const stateDir = projectStateDir(project.file);
+const services = new Supervisor(project.services, new RunStore(stateDir));
+const scripts = new Supervisor(project.scripts, new RunStore(join(stateDir, 'scripts')));
+const editor = new ConfigFileEditor(project.file, project.name, { services, scripts });
 
 const quit = () => {
     unmountAll();
     getCurrentApp()?.exit();
 };
 
-const exitCode = await render(<Dashboard services={supervisor} editor={editor} onQuit={quit} />);
+const exitCode = await render(<Dashboard services={services} scripts={scripts} editor={editor} onQuit={quit} />);
 
-// Services deliberately outlive the UI; the next launch picks them up again.
-supervisor.dispose();
-const running = supervisor.getStates().filter((s) => s.pid !== undefined).map((s) => s.config.name);
+// Processes deliberately outlive the UI; the next launch picks them up again.
+services.dispose();
+scripts.dispose();
+const running = [...services.getStates(), ...scripts.getStates()]
+    .filter((s) => s.pid !== undefined)
+    .map((s) => s.config.name);
 if (running.length > 0) console.log(`Still running: ${running.join(', ')}. Reopen the dashboard to manage them.`);
 process.exit(exitCode);

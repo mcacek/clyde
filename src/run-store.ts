@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
     closeSync, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, readSync, renameSync, rmSync,
-    writeFileSync,
+    statSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
@@ -73,9 +73,11 @@ export class RunStore {
         if (existsSync(this.path(from, 'log'))) renameSync(this.path(from, 'log'), this.path(to, 'log'));
     }
 
-    exitCode(name: string): number | undefined {
+    /** How and when the last run ended, if it ended by itself. */
+    exit(name: string): { code: number; at: number } | undefined {
         const file = this.path(name, 'exit');
-        return existsSync(file) ? Number(readFileSync(file, 'utf8')) : undefined;
+        if (!existsSync(file)) return undefined;
+        return { code: Number(readFileSync(file, 'utf8')), at: statSync(file).mtimeMs };
     }
 
     /** Empties the log and opens it for appending. The caller closes the descriptor. */

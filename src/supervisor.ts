@@ -21,6 +21,8 @@ export interface ServiceState {
     lastOutput?: string;
     /** The process was started with settings that have been edited since. */
     outdated?: boolean;
+    /** The latest run that ended by itself. Cleared by starting or stopping. */
+    lastRun?: { startedAt: number; finishedAt: number; exitCode: number };
 }
 
 /** What the dashboard needs; lets tests supply fixed states. */
@@ -43,7 +45,7 @@ const GROUP_POLL_MS = 100;
 const WRAPPER = '/bin/sh -c "$1"; code=$?; echo "$code" > "$2.tmp" && mv "$2.tmp" "$2"; exit "$code"';
 
 /**
- * Runs a project's services and tracks their status.
+ * Runs a project's services, or its scripts, and tracks their status.
  *
  * Services are independent of this process: each leads its own process group,
  * logs to a file, and has a record in the RunStore. A new Supervisor adopts
@@ -87,6 +89,7 @@ export class Supervisor implements ServiceController {
 
         this.update(name, {
             status: 'starting', pid: undefined, startedAt: undefined, error: undefined, lastOutput: undefined,
+            lastRun: undefined,
         });
 
         // Otherwise the readiness check would mistake the other process for this service.
@@ -155,7 +158,7 @@ export class Supervisor implements ServiceController {
             await sleep(GROUP_POLL_MS);
         }
         this.store.clear(name);
-        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined, outdated: undefined });
+        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined, outdated: undefined, lastRun: undefined });
     }
 
     async restart(name: string): Promise<void> {
@@ -256,7 +259,8 @@ export class Supervisor implements ServiceController {
 
     /** Work out how a process that is no longer running ended. */
     private settle(name: string, record: RunRecord | undefined): void {
-        const code = this.store.exitCode(name);
+        const exit = this.store.exit(name);
+        const code = exit?.code;
         const expected = !record || record.stopping || code === 0
             || (code === undefined && isFromPreviousBoot(record.identity));
         this.update(name, {
@@ -266,6 +270,7 @@ export class Supervisor implements ServiceController {
             outdated: undefined,
             error: expected ? undefined : code === undefined ? 'killed unexpectedly' : `exit code ${code}`,
             lastOutput: this.lastOutput(name),
+            lastRun: record && exit && { startedAt: record.startedAt, finishedAt: exit.at, exitCode: exit.code },
         });
     }
 

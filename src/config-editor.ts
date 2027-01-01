@@ -3,11 +3,15 @@ import { dirname } from 'node:path';
 import { ConfigError, parseProject, type ProjectConfig } from './config';
 import type { Supervisor } from './supervisor';
 
-/** A service as typed by the user, before validation. */
-export interface ServiceDraft {
+/** The config section an entry belongs to. */
+export type Kind = 'services' | 'scripts';
+
+/** A service or script as typed by the user, before validation. */
+export interface EntryDraft {
     name: string;
     command: string;
     cwd: string;
+    /** Always empty for scripts. */
     port: string;
     /** `KEY=value` entries. */
     env: string[];
@@ -16,21 +20,21 @@ export interface ServiceDraft {
 /** What the dashboard needs to edit a project. Methods throw with a message fit for the user. */
 export interface ProjectEditor {
     readonly projectName: string;
-    /** Directory that relative service directories start from. */
+    /** Directory that relative `cwd` settings start from. */
     readonly baseDir: string;
-    loadService(name: string): ServiceDraft;
-    /** Save an edited service, or add one when `original` is null. */
-    saveService(original: string | null, draft: ServiceDraft): void;
-    /** Stops the service if needed, then removes it. */
-    deleteService(name: string): Promise<void>;
+    load(kind: Kind, name: string): EntryDraft;
+    /** Save an edited entry, or add one when `original` is null. */
+    save(kind: Kind, original: string | null, draft: EntryDraft): void;
+    /** Stops the process if needed, then removes the entry. */
+    remove(kind: Kind, name: string): Promise<void>;
     renameProject(name: string): void;
 }
 
 type Json = Record<string, unknown>;
-type RawProject = Json & { services: Record<string, Json> };
+type RawProject = Json & { services: Record<string, Json>; scripts?: Record<string, Json> };
 
 /**
- * Edits the project's config file and applies the result to the supervisor.
+ * Edits the project's config file and applies the result to the supervisors.
  *
  * Every change starts from the file as it is now and touches only what was
  * edited, so unknown keys and edits made in another program are kept.
@@ -41,24 +45,24 @@ export class ConfigFileEditor implements ProjectEditor {
     constructor(
         private readonly file: string,
         public projectName: string,
-        private readonly supervisor: Supervisor,
+        private readonly supervisors: Record<Kind, Supervisor>,
     ) {
         this.baseDir = dirname(file);
     }
 
-    loadService(name: string): ServiceDraft {
+    load(kind: Kind, name: string): EntryDraft {
         // Raw values, so a relative directory is shown the way it was written.
-        const service = requireService(this.read().json, name);
+        const entry = requireEntry(this.read().json[kind], name);
         return {
             name,
-            command: String(service.command),
-            cwd: service.cwd === undefined ? '' : String(service.cwd),
-            port: service.port === undefined ? '' : String(service.port),
-            env: Object.entries((service.env ?? {}) as Json).map(([key, value]) => `${key}=${value}`),
+            command: String(entry.command),
+            cwd: entry.cwd === undefined ? '' : String(entry.cwd),
+            port: entry.port === undefined ? '' : String(entry.port),
+            env: Object.entries((entry.env ?? {}) as Json).map(([key, value]) => `${key}=${value}`),
         };
     }
 
-    saveService(original: string | null, draft: ServiceDraft): void {
+    save(kind: Kind, original: string | null, draft: EntryDraft): void {
         const name = draft.name.trim();
         if (name === '') throw new ConfigError('Name is required');
         if (draft.command.trim() === '') throw new ConfigError('Command is required');
@@ -69,30 +73,31 @@ export class ConfigFileEditor implements ProjectEditor {
         const env = parseEnv(draft.env);
 
         const renamed = original !== null && original !== name;
-        if (renamed && this.isActive(original)) throw new ConfigError(`Stop ${original} before renaming it`);
+        if (renamed && this.isActive(kind, original)) throw new ConfigError(`Stop ${original} before renaming it`);
 
         this.change((json) => {
-            const existing = original === null ? {} : requireService(json, original);
-            if (name !== original && Object.hasOwn(json.services, name)) {
-                throw new ConfigError(`A service named ${name} already exists`);
+            const section = json[kind] ?? {};
+            const existing = original === null ? {} : requireEntry(section, original);
+            if (name !== original && Object.hasOwn(section, name)) {
+                throw new ConfigError(`A ${kind === 'services' ? 'service' : 'script'} named ${name} already exists`);
             }
-            const service: Json = { ...existing, command: draft.command.trim() };
-            setOrDelete(service, 'cwd', draft.cwd.trim() || undefined);
-            setOrDelete(service, 'port', port === '' ? undefined : Number(port));
-            setOrDelete(service, 'env', Object.keys(env).length === 0 ? undefined : env);
+            const entry: Json = { ...existing, command: draft.command.trim() };
+            setOrDelete(entry, 'cwd', draft.cwd.trim() || undefined);
+            setOrDelete(entry, 'port', port === '' ? undefined : Number(port));
+            setOrDelete(entry, 'env', Object.keys(env).length === 0 ? undefined : env);
 
-            const entries = Object.entries(json.services);
-            if (original === null) entries.push([name, service]);
-            json.services = Object.fromEntries(
-                entries.map(([key, value]) => (key === original ? [name, service] : [key, value])),
+            const entries = Object.entries(section);
+            if (original === null) entries.push([name, entry]);
+            json[kind] = Object.fromEntries(
+                entries.map(([key, value]) => (key === original ? [name, entry] : [key, value])),
             );
-        }, renamed ? () => this.supervisor.renameStopped(original, name) : undefined);
+        }, renamed ? () => this.supervisors[kind].renameStopped(original, name) : undefined);
     }
 
-    async deleteService(name: string): Promise<void> {
-        await this.supervisor.stop(name);
-        this.change((json) => { delete json.services[name]; });
-        this.supervisor.forget(name);
+    async remove(kind: Kind, name: string): Promise<void> {
+        await this.supervisors[kind].stop(name);
+        this.change((json) => { delete json[kind]?.[name]; });
+        this.supervisors[kind].forget(name);
     }
 
     renameProject(name: string): void {
@@ -100,8 +105,8 @@ export class ConfigFileEditor implements ProjectEditor {
         this.change((json) => { json.name = name.trim(); });
     }
 
-    private isActive(name: string): boolean {
-        const status = this.supervisor.getStates().find((s) => s.config.name === name)?.status;
+    private isActive(kind: Kind, name: string): boolean {
+        const status = this.supervisors[kind].getStates().find((s) => s.config.name === name)?.status;
         return status !== undefined && status !== 'stopped' && status !== 'crashed';
     }
 
@@ -130,13 +135,14 @@ export class ConfigFileEditor implements ProjectEditor {
 
         this.projectName = project.name;
         beforeApply?.();
-        this.supervisor.reconfigure(project.services);
+        this.supervisors.services.reconfigure(project.services);
+        this.supervisors.scripts.reconfigure(project.scripts);
     }
 }
 
-function requireService(json: RawProject, name: string): Json {
-    if (!Object.hasOwn(json.services, name)) throw new ConfigError(`${name} is no longer in the config file`);
-    return json.services[name]!;
+function requireEntry(section: Record<string, Json> | undefined, name: string): Json {
+    if (!section || !Object.hasOwn(section, name)) throw new ConfigError(`${name} is no longer in the config file`);
+    return section[name]!;
 }
 
 function setOrDelete(target: Json, key: string, value: unknown): void {

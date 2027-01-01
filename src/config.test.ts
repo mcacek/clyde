@@ -7,7 +7,7 @@ import { loadProject, parseProject } from './config';
 describe('parseProject', () => {
     it('applies defaults and resolves cwd against the config directory', () => {
         const project = parseProject(
-            { name: 'Shop', services: { api: { command: 'run-api', cwd: 'api', port: 3000 }, worker: { command: 'w' } } },
+            { name: 'Shop', services: { api: { command: 'run-api', cwd: 'api', port: 3000 }, worker: { command: 'w' } }, scripts: { seed: { command: 's' } } },
             '/projects/shop',
         );
         expect(project).toEqual({
@@ -16,6 +16,7 @@ describe('parseProject', () => {
                 { name: 'api', command: 'run-api', cwd: '/projects/shop/api', env: {}, port: 3000 },
                 { name: 'worker', command: 'w', cwd: '/projects/shop', env: {}, port: undefined },
             ],
+            scripts: [{ name: 'seed', command: 's', cwd: '/projects/shop', env: {} }],
         });
     });
 
@@ -23,6 +24,7 @@ describe('parseProject', () => {
         [[], 'config must be an object'],
         [{ services: { a: { command: 'x' } } }, 'name must be a non-empty string'],
         [{ name: 'p' }, 'services must be an object'],
+        [{ name: 'p', services: {}, scripts: { a: {} } }, 'scripts.a.command must be a non-empty string'],
         [{ name: 'p', services: { a: {} } }, 'services.a.command must be a non-empty string'],
         [{ name: 'p', services: { a: { command: 'x', port: '80' } } }, 'services.a.port must be an integer'],
         [{ name: 'p', services: { a: { command: 'x', env: { N: 1 } } } }, 'services.a.env.N must be a string'],

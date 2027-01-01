@@ -12,5 +12,13 @@
         "broken": {
             "command": "echo 'missing DATABASE_URL' >&2; exit 1"
         }
+    },
+    "scripts": {
+        "seed": {
+            "command": "for i in 1 2 3; do echo \"seeding batch $i\"; sleep 1; done; echo done"
+        },
+        "check": {
+            "command": "echo \"2 problems found\"; exit 2"
+        }
     }
 }

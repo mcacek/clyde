@@ -1,19 +1,31 @@
 /** @jsxImportSource @termuijs/jsx */
-import { useEffect, useInterval, useKeyboardNavigation, useKeymap, useState, useTerminalSize } from '@termuijs/jsx';
-import type { ProjectEditor, ServiceDraft } from './config-editor';
+import { useEffect, useState } from '@termuijs/jsx';
+import type { EntryDraft, Kind, ProjectEditor } from './config-editor';
 import { Confirm } from './Confirm';
-import { Form } from './Form';
+import { Form, type FormField } from './Form';
 import { LogView } from './LogView';
-import { STATUS } from './status';
-import type { ServiceController, ServiceState, ServiceStatus } from './supervisor';
+import { ProcessList, type Column } from './ProcessList';
+import { scriptStatus, serviceStatus } from './status';
+import type { ServiceController, ServiceState } from './supervisor';
 
-const COLUMNS = { cursor: 1, status: 10, port: 5, pid: 8, uptime: 8 };
-
-/** Rows used by everything except the service list. */
-const CHROME_ROWS = 8;
+const SERVICE_COLUMNS: Column[] = [
+    { title: 'PORT', width: 5, value: (s) => s.config.port ?? '-' },
+    { title: 'PID', width: 8, value: (s) => (s.startedAt === undefined ? '-' : s.pid ?? '-') },
+    { title: 'UPTIME', width: 8, value: (s, now) => (s.startedAt === undefined ? '-' : formatDuration(now - s.startedAt)) },
+];
+const SCRIPT_COLUMNS: Column[] = [
+    {
+        title: 'TOOK', width: 8, value: ({ startedAt, lastRun }, now) => {
+            if (startedAt !== undefined) return formatDuration(now - startedAt);
+            return lastRun ? formatDuration(lastRun.finishedAt - lastRun.startedAt) : '-';
+        },
+    },
+    { title: 'FINISHED', width: 12, value: ({ lastRun }, now) => (lastRun ? `${formatDuration(now - lastRun.finishedAt)} ago` : '-') },
+];
 
 export interface DashboardProps {
     services: ServiceController;
+    scripts: ServiceController;
     editor: ProjectEditor;
     onQuit: () => void;
 }
@@ -21,54 +33,63 @@ export interface DashboardProps {
 type View =
     | { type: 'list' }
     | { type: 'logs'; name: string }
-    | { type: 'service'; original: string | null; draft: ServiceDraft }
+    | { type: 'edit'; original: string | null; draft: EntryDraft }
     | { type: 'delete'; name: string }
     | { type: 'project' };
 
-export function Dashboard({ services, editor, onQuit }: DashboardProps) {
-    const [states, setStates] = useState(services.getStates());
-    useEffect(() => services.subscribe(() => setStates(services.getStates())), [services]);
+export function Dashboard({ services, scripts, editor, onQuit }: DashboardProps) {
+    const serviceStates = useStates(services);
+    const scriptStates = useStates(scripts);
 
+    /** The open tab. Every view other than `project` is about an entry of this kind. */
+    const [kind, setKind] = useState<Kind>('services');
     const [view, setView] = useState<View>({ type: 'list' });
     /** The list unmounts while another view is open, so remember where to return. */
-    const [selectedName, setSelectedName] = useState<string | undefined>(undefined);
+    const [selected, setSelected] = useState<Partial<Record<Kind, string>>>({});
     const [notice, setNotice] = useState<string | undefined>(undefined);
-    const showList = () => setView({ type: 'list' });
 
+    const isScript = kind === 'scripts';
+    const controller = isScript ? scripts : services;
+    const states = isScript ? scriptStates : serviceStates;
+    const status = isScript ? scriptStatus : serviceStatus;
+
+    const showList = () => setView({ type: 'list' });
+    const select = (name: string) => setSelected((all) => ({ ...all, [kind]: name }));
     const open = (next: View) => {
         setNotice(undefined);
         setView(next);
     };
-    const editService = (name: string) => {
+    const openFor = (next: (name: string) => View) => ({ config: { name } }: ServiceState) => {
+        select(name);
         try {
-            open({ type: 'service', original: name, draft: editor.loadService(name) });
+            open(next(name));
         } catch (err) {
             setNotice((err as Error).message);
         }
     };
+    const openLogs = openFor((name) => ({ type: 'logs', name }));
+    const toggle = ({ config: { name }, status }: ServiceState) => {
+        void (status === 'running' || status === 'starting' ? controller.stop(name) : controller.start(name));
+    };
 
     if (view.type === 'logs') {
-        const service = states.find((s) => s.config.name === view.name);
-        if (service) return <LogView service={service} services={services} onClose={showList} onQuit={onQuit} />;
+        const state = states.find((s) => s.config.name === view.name);
+        if (state) {
+            return <LogView service={state} status={status(state)} services={controller} onClose={showList} onQuit={onQuit} />;
+        }
     }
-    if (view.type === 'service') {
+    if (view.type === 'edit') {
         const { original, draft } = view;
         return (
             <Form
-                title={original === null ? 'New service' : `Edit ${original}`}
-                fields={[
-                    { id: 'name', label: 'Name', values: [draft.name] },
-                    { id: 'command', label: 'Command', values: [draft.command], hint: 'Shell command that keeps running in the foreground' },
-                    { id: 'cwd', label: 'Directory', values: [draft.cwd], hint: `Optional, relative to ${editor.baseDir}` },
-                    { id: 'port', label: 'Port', values: [draft.port], hint: 'Optional. The service counts as running once this port accepts connections' },
-                    { id: 'env', label: 'Env', values: draft.env, repeat: true, hint: 'Optional KEY=value, one per row. Clear a row to remove it' },
-                ]}
+                title={original === null ? `New ${isScript ? 'script' : 'service'}` : `Edit ${original}`}
+                fields={entryFields(kind, draft, editor.baseDir)}
                 onSubmit={(values) => {
                     const name = values.name![0]!.trim();
-                    editor.saveService(original, {
-                        name, command: values.command![0]!, cwd: values.cwd![0]!, port: values.port![0]!, env: values.env!,
+                    editor.save(kind, original, {
+                        name, command: values.command![0]!, cwd: values.cwd![0]!, port: values.port?.[0] ?? '', env: values.env!,
                     });
-                    setSelectedName(name);
+                    select(name);
                     showList();
                 }}
                 onCancel={showList}
@@ -100,157 +121,112 @@ export function Dashboard({ services, editor, onQuit }: DashboardProps) {
                 ]}
                 onConfirm={() => {
                     showList();
-                    editor.deleteService(name).catch((err: Error) => setNotice(err.message));
+                    editor.remove(kind, name).catch((err: Error) => setNotice(err.message));
                 }}
                 onCancel={showList}
             />
         );
     }
+
+    const shared = {
+        id: kind,
+        projectName: editor.projectName,
+        tabs: [
+            { label: 'Services', active: !isScript },
+            { label: 'Scripts', active: isScript },
+        ],
+        states,
+        status,
+        notice,
+        initialIndex: Math.max(0, states.findIndex((s) => s.config.name === selected[kind])),
+    };
+    const entryKeys = {
+        s: toggle,
+        l: openLogs,
+        e: openFor((name) => ({ type: 'edit', original: name, draft: editor.load(kind, name) })),
+        d: openFor((name) => ({ type: 'delete', name })),
+    };
+    const switchTab = (current?: ServiceState) => {
+        if (current) select(current.config.name);
+        setNotice(undefined);
+        setKind(isScript ? 'services' : 'scripts');
+    };
+    const keys = [
+        { key: 'n', action: () => open({ type: 'edit', original: null, draft: { name: '', command: '', cwd: '', port: '', env: [] } }) },
+        { key: 'p', action: () => open({ type: 'project' }) },
+        { key: 'q', action: onQuit },
+    ];
+    const helpEdit = 'e edit  n new  d delete  p project name';
+
+    if (isScript) {
+        return (
+            <ProcessList
+                {...shared}
+                summary={summarize(states, 'failed')}
+                nameTitle="SCRIPT"
+                columns={SCRIPT_COLUMNS}
+                emptyText="No scripts yet. Press n to add one."
+                outdatedText="Settings changed since it started. They apply to the next run."
+                help={['↑/↓ select  enter run and watch  s run/stop  l logs', `${helpEdit}  tab services  q quit`]}
+                entryKeys={{
+                    ...entryKeys,
+                    enter: (state) => {
+                        void controller.start(state.config.name); // does nothing if it is already running
+                        openLogs(state);
+                    },
+                }}
+                keys={keys}
+                onSwitchTab={switchTab}
+            />
+        );
+    }
     return (
-        <ServiceList
-            projectName={editor.projectName}
-            states={states}
-            services={services}
-            notice={notice}
-            initialIndex={Math.max(0, states.findIndex((s) => s.config.name === selectedName))}
-            onSelect={setSelectedName}
-            onLogs={(name) => open({ type: 'logs', name })}
-            onEdit={editService}
-            onAdd={() => open({ type: 'service', original: null, draft: { name: '', command: '', cwd: '', port: '', env: [] } })}
-            onDelete={(name) => open({ type: 'delete', name })}
-            onEditProject={() => open({ type: 'project' })}
-            onQuit={onQuit}
+        <ProcessList
+            {...shared}
+            summary={summarize(states, 'crashed')}
+            nameTitle="SERVICE"
+            columns={SERVICE_COLUMNS}
+            emptyText="No services yet. Press n to add one."
+            outdatedText="Settings changed since it started. Press r to restart and apply them."
+            help={['↑/↓ select  s start/stop  r restart  l logs  a start all  x stop all', `${helpEdit}  tab scripts  q quit`]}
+            entryKeys={{ ...entryKeys, enter: toggle, r: ({ config }) => void services.restart(config.name) }}
+            keys={[
+                ...keys,
+                { key: 'a', action: () => states.forEach((s) => void services.start(s.config.name)) },
+                { key: 'x', action: () => states.forEach((s) => void services.stop(s.config.name)) },
+            ]}
+            onSwitchTab={switchTab}
         />
     );
 }
 
-interface ServiceListProps {
-    projectName: string;
-    states: readonly ServiceState[];
-    services: ServiceController;
-    notice?: string;
-    initialIndex: number;
-    onSelect: (name: string) => void;
-    onLogs: (name: string) => void;
-    onEdit: (name: string) => void;
-    onAdd: () => void;
-    onDelete: (name: string) => void;
-    onEditProject: () => void;
-    onQuit: () => void;
+function useStates(controller: ServiceController): readonly ServiceState[] {
+    const [states, setStates] = useState(controller.getStates());
+    useEffect(() => controller.subscribe(() => setStates(controller.getStates())), [controller]);
+    return states;
 }
 
-function ServiceList(props: ServiceListProps) {
-    const { projectName, states, services, notice, initialIndex } = props;
-    const [now, setNow] = useState(Date.now());
-    useInterval(() => setNow(Date.now()), 1000);
-
-    const toggle = (index: number) => {
-        const state = states[index];
-        if (!state) return;
-        const { config, status } = state;
-        void (status === 'running' || status === 'starting' ? services.stop(config.name) : services.start(config.name));
-    };
-
-    const { selectedIndex, setSelectedIndex } = useKeyboardNavigation({ itemCount: states.length, onSelect: toggle });
-    useEffect(() => setSelectedIndex(initialIndex), []);
-    // Deleting the last row leaves the index past the end until the next render.
-    const current = states[Math.min(selectedIndex, states.length - 1)];
-    const withCurrent = (action: (name: string) => void) => () => {
-        if (!current) return;
-        props.onSelect(current.config.name);
-        action(current.config.name);
-    };
-    useKeymap([
-        { key: 's', action: () => toggle(selectedIndex) },
-        { key: 'r', action: withCurrent((name) => void services.restart(name)) },
-        { key: 'l', action: withCurrent(props.onLogs) },
-        { key: 'a', action: () => states.forEach((s) => void services.start(s.config.name)) },
-        { key: 'x', action: () => states.forEach((s) => void services.stop(s.config.name)) },
-        { key: 'e', action: withCurrent(props.onEdit) },
-        { key: 'n', action: props.onAdd },
-        { key: 'd', action: withCurrent(props.onDelete) },
-        { key: 'p', action: props.onEditProject },
-        { key: 'q', action: props.onQuit },
-    ]);
-
-    // Keep the selection visible when the list is taller than the terminal.
-    const visibleRows = Math.max(1, (useTerminalSize().rows || 24) - CHROME_ROWS);
-    const firstRow = Math.max(0, Math.min(selectedIndex - visibleRows + 1, states.length - visibleRows));
-
-    return (
-        <box flexGrow={1}>
-            <row height={1}>
-                <text bold color="cyan" flexGrow={1}>{projectName}</text>
-                <text width={36} align="right">{summarize(states)}</text>
-            </row>
-            <box border="round" borderColor="brightBlack" flexGrow={1}>
-                <row height={1}>
-                    <text width={COLUMNS.cursor}> </text>
-                    <text width={1}> </text>
-                    <text flexGrow={1} color="brightBlack">SERVICE</text>
-                    <text width={COLUMNS.status} color="brightBlack">STATUS</text>
-                    <text width={COLUMNS.port} color="brightBlack">PORT</text>
-                    <text width={COLUMNS.pid} color="brightBlack">PID</text>
-                    <text width={COLUMNS.uptime} color="brightBlack">UPTIME</text>
-                </row>
-                {states.slice(firstRow, firstRow + visibleRows).map((state, i) => (
-                    <ServiceRow
-                        key={state.config.name}
-                        state={state}
-                        selected={firstRow + i === selectedIndex}
-                        now={now}
-                    />
-                ))}
-                {states.length === 0 ? <text color="brightBlack">No services yet. Press n to add one.</text> : null}
-            </box>
-            <Details state={current} notice={notice} />
-            <text color="brightBlack">↑/↓ select  s start/stop  r restart  l logs  a start all  x stop all</text>
-            <text color="brightBlack">e edit  n new  d delete  p project name  q quit</text>
-        </box>
-    );
+function entryFields(kind: Kind, draft: EntryDraft, baseDir: string): FormField[] {
+    const isScript = kind === 'scripts';
+    return [
+        { id: 'name', label: 'Name', values: [draft.name] },
+        {
+            id: 'command', label: 'Command', values: [draft.command],
+            hint: isScript ? 'Shell command. It cannot ask for input' : 'Shell command that keeps running in the foreground',
+        },
+        { id: 'cwd', label: 'Directory', values: [draft.cwd], hint: `Optional, relative to ${baseDir}` },
+        ...(isScript ? [] : [{
+            id: 'port', label: 'Port', values: [draft.port],
+            hint: 'Optional. The service counts as running once this port accepts connections',
+        }]),
+        { id: 'env', label: 'Env', values: draft.env, repeat: true, hint: 'Optional KEY=value, one per row. Clear a row to remove it' },
+    ];
 }
 
-interface ServiceRowProps {
-    key?: string; // termui's JSX types do not add this to components
-    state: ServiceState;
-    selected: boolean;
-    now: number;
-}
-
-function ServiceRow({ state, selected, now }: ServiceRowProps) {
-    const { icon, color } = STATUS[state.status];
-    const alive = state.startedAt !== undefined;
-    return (
-        <row height={1}>
-            <text width={COLUMNS.cursor} color="cyan">{selected ? '›' : ' '}</text>
-            <text width={1} color={color}>{icon}</text>
-            <text flexGrow={1} bold={selected}>{state.config.name}</text>
-            <text width={COLUMNS.status} color={color}>{state.status}</text>
-            <text width={COLUMNS.port}>{state.config.port ?? '-'}</text>
-            <text width={COLUMNS.pid}>{alive ? state.pid : '-'}</text>
-            <text width={COLUMNS.uptime}>{alive ? formatDuration(now - state.startedAt!) : '-'}</text>
-        </row>
-    );
-}
-
-function Details({ state, notice }: { state?: ServiceState; notice?: string }) {
-    const message = state && ([state.error, state.lastOutput].filter(Boolean).join(': ') || 'No output yet');
-    return (
-        <box height={2}>
-            <text color="brightBlack">{state ? `$ ${state.config.command}` : ' '}</text>
-            {notice
-                ? <text color="red">{notice}</text>
-                : state?.outdated
-                    ? <text color="yellow">Settings changed since it started. Press r to restart and apply them.</text>
-                    : <text color={state?.error ? 'red' : undefined}>{message ?? ' '}</text>}
-        </box>
-    );
-}
-
-function summarize(states: readonly ServiceState[]): string {
-    const count = (status: ServiceStatus) => states.filter((s) => s.status === status).length;
-    const crashed = count('crashed');
-    return `${count('running')}/${states.length} running${crashed ? `, ${crashed} crashed` : ''}`;
+function summarize(states: readonly ServiceState[], failedLabel: string): string {
+    const running = states.filter((s) => s.status === 'running').length;
+    const failed = states.filter((s) => s.status === 'crashed').length;
+    return `${running}/${states.length} running${failed ? `, ${failed} ${failedLabel}` : ''}`;
 }
 
 export function formatDuration(ms: number): string {

@@ -3,6 +3,7 @@ import { dirname, join, resolve } from 'node:path';
 
 export const CONFIG_FILENAME = 'curated.json';
 
+/** Something the project runs: a long-lived service, or a script that is expected to finish. */
 export interface ServiceConfig {
     name: string;
     /** Shell command that runs the service in the foreground. */
@@ -17,6 +18,8 @@ export interface ServiceConfig {
 export interface ProjectConfig {
     name: string;
     services: ServiceConfig[];
+    /** Run on demand. Never have a port. */
+    scripts: ServiceConfig[];
 }
 
 export interface LoadedProject extends ProjectConfig {
@@ -57,33 +60,35 @@ export function loadProject(path: string): LoadedProject {
 export function parseProject(json: unknown, baseDir: string): ProjectConfig {
     const root = asObject(json, 'config');
     const services = Object.entries(asObject(root.services, 'services'));
+    const scripts = Object.entries(root.scripts === undefined ? {} : asObject(root.scripts, 'scripts'));
 
     return {
         name: asString(root.name, 'name'),
-        services: services.map(([name, value]) => parseService(name, value, baseDir)),
+        services: services.map(([name, value]) => parseService(`services.${name}`, name, value, baseDir)),
+        scripts: scripts.map(([name, value]) => parseCommand(`scripts.${name}`, name, asObject(value, `scripts.${name}`), baseDir)),
     };
 }
 
-function parseService(name: string, value: unknown, baseDir: string): ServiceConfig {
-    const at = `services.${name}`;
+function parseService(at: string, name: string, value: unknown, baseDir: string): ServiceConfig {
     const service = asObject(value, at);
-
-    const env = service.env === undefined ? {} : asObject(service.env, `${at}.env`);
-    for (const [key, v] of Object.entries(env)) {
-        if (typeof v !== 'string') throw new ConfigError(`${at}.env.${key} must be a string`);
-    }
-
     const { port } = service;
     if (port !== undefined && !(Number.isInteger(port) && (port as number) > 0 && (port as number) < 65536)) {
         throw new ConfigError(`${at}.port must be an integer between 1 and 65535`);
     }
+    return { ...parseCommand(at, name, service, baseDir), port: port as number | undefined };
+}
 
+/** The settings that services and scripts share. */
+function parseCommand(at: string, name: string, entry: Record<string, unknown>, baseDir: string): ServiceConfig {
+    const env = entry.env === undefined ? {} : asObject(entry.env, `${at}.env`);
+    for (const [key, v] of Object.entries(env)) {
+        if (typeof v !== 'string') throw new ConfigError(`${at}.env.${key} must be a string`);
+    }
     return {
         name,
-        command: asString(service.command, `${at}.command`),
-        cwd: resolve(baseDir, service.cwd === undefined ? '.' : asString(service.cwd, `${at}.cwd`)),
+        command: asString(entry.command, `${at}.command`),
+        cwd: resolve(baseDir, entry.cwd === undefined ? '.' : asString(entry.cwd, `${at}.cwd`)),
         env: env as Record<string, string>,
-        port: port as number | undefined,
     };
 }
 
