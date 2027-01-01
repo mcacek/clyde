@@ -37,6 +37,17 @@ To uninstall, run `pnpm remove -g clyde`.
 Only `command` is required. `name` defaults to the folder's name. `cwd` is relative to the config file. A service with a
 `port` counts as running once that port accepts connections.
 
+### Editor support
+
+Configs created by clyde start with a `$schema` line, which gives editors such as
+VS Code completion, descriptions and validation. Add it to an existing file to get the same:
+
+```json
+"$schema": "https://raw.githubusercontent.com/mcacek/clyde/main/clyde.schema.json"
+```
+
+Editors also flag unknown keys, which are often typos. Clyde itself ignores those.
+
 ### Includes
 
 A project can be composed from the `clyde.json` files of other folders, so each repo

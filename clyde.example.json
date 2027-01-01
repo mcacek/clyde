@@ -1,4 +1,5 @@
 {
+    "$schema": "https://raw.githubusercontent.com/mcacek/clyde/main/clyde.schema.json",
     "name": "Example project",
     "services": {
         "web": {
