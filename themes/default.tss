@@ -1,0 +1,15 @@
+@theme default {
+    --primary: cyan;
+    --secondary: blue;
+    --bg: black;
+    --surface: brightBlack;
+    --text: white;
+    --text-muted: brightBlack;
+    --accent: green;
+    --error: red;
+    --warning: yellow;
+    --success: green;
+    --border: single;
+    --border-color: brightBlack;
+    --border-focus: cyan;
+}
