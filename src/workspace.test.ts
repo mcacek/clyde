@@ -9,14 +9,14 @@ let workspace: Workspace;
 
 function project(name: string): string {
     mkdirSync(join(dir, name));
-    const file = join(dir, name, 'curated.json');
+    const file = join(dir, name, 'clyde.json');
     writeFileSync(file, JSON.stringify({ name, services: { svc: { command: 'sleep 60' } } }));
     return file;
 }
 const names = () => workspace.projects().map((p) => p.name);
 
 beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'curated-')));
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'clyde-')));
     vi.stubEnv('XDG_STATE_HOME', join(dir, 'state'));
     workspace = new Workspace();
 });
@@ -83,7 +83,7 @@ it('adds a folder, creating its config only when needed', () => {
 it('survives a damaged project list', () => {
     const a = project('a');
     workspace.open(a);
-    writeFileSync(join(dir, 'state', 'curated-tui', 'projects.json'), '{oops');
+    writeFileSync(join(dir, 'state', 'clyde', 'projects.json'), '{oops');
     expect(workspace.projects()).toEqual([]);
     workspace.open(a);
     expect(names()).toEqual(['a']);

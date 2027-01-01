@@ -1,4 +1,4 @@
-# curated-tui
+# clyde
 
 A terminal dashboard for a project's local services and scripts. Start, stop and
 watch them, read their logs, and edit their settings.
@@ -13,12 +13,12 @@ pnpm build
 pnpm add -g .
 ```
 
-Then run `curated` in any project folder. It offers to create a `curated.json` if
-there isn't one. Once you have opened a project, running `curated` in a folder without
+Then run `clyde` in any project folder. It offers to create a `clyde.json` if
+there isn't one. Once you have opened a project, running `clyde` in a folder without
 one lists the projects you know. Press `o` in a dashboard to get to that list. The command runs the build in this folder, so keep the folder in
 place and run `pnpm install` and `pnpm build` after pulling or changing the source.
 
-To uninstall, run `pnpm remove -g curated-tui`.
+To uninstall, run `pnpm remove -g clyde`.
 
 ## Config
 
@@ -38,11 +38,11 @@ Only `command` is required. `cwd` is relative to the config file. A service with
 `port` counts as running once that port accepts connections.
 
 Services and scripts keep running when the dashboard closes, and it picks them up
-again next time. Their logs are in `~/.local/state/curated-tui`.
+again next time. Their logs are in `~/.local/state/clyde`.
 
 ## Development
 
 ```
-pnpm dev curated.example.json
+pnpm dev clyde.example.json
 pnpm test
 ```

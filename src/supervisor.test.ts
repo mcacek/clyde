@@ -46,7 +46,7 @@ async function closeServer() {
 }
 
 beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'curated-'));
+    dir = mkdtempSync(join(tmpdir(), 'clyde-'));
     store = new RunStore(dir);
 });
 afterEach(async () => {

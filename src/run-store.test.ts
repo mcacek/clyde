@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 import { RunStore } from './run-store';
 
 it('cuts a long log at a line boundary', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'curated-'));
+    const dir = mkdtempSync(join(tmpdir(), 'clyde-'));
     try {
         const store = new RunStore(dir);
         expect(store.logTail('svc')).toBe('');

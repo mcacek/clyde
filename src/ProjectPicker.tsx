@@ -25,7 +25,7 @@ export function ProjectPicker({ switcher, cwd, onOpen, onCancel, onQuit }: Proje
         return (
             <Form
                 title="Add project"
-                fields={[{ id: 'folder', label: 'Folder', values: [cwd], hint: 'A curated.json is created if the folder has none' }]}
+                fields={[{ id: 'folder', label: 'Folder', values: [cwd], hint: 'A clyde.json is created if the folder has none' }]}
                 onSubmit={(values) => {
                     switcher.addFolder(values.folder![0]!);
                     onOpen();
