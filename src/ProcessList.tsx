@@ -7,6 +7,7 @@ import type { ServiceState } from './supervisor';
 
 /** Header, borders, column titles, details and help. */
 const CHROME_ROWS = 8;
+const MAX_PROBLEMS = 3;
 const STATUS_WIDTH = 10;
 
 export interface Column {
@@ -28,6 +29,8 @@ export interface ProcessListProps {
     emptyText: string;
     outdatedText: string;
     notice?: string;
+    /** Includes that could not be loaded. */
+    problems: readonly string[];
     help: [string, string];
     initialIndex: number;
     /** Keys that act on the selected entry. They do nothing in an empty list. */
@@ -52,8 +55,12 @@ export function ProcessList(props: ProcessListProps) {
         { key: 'tab', action: () => props.onSwitchTab(current) },
     ]);
 
+    const problems = props.problems.length > MAX_PROBLEMS
+        ? [...props.problems.slice(0, MAX_PROBLEMS - 1), `${props.problems.length - MAX_PROBLEMS + 1} more includes failed`]
+        : props.problems;
+
     // Keep the selection visible when the list is taller than the terminal.
-    const visibleRows = Math.max(1, (useTerminalSize().rows || 24) - CHROME_ROWS);
+    const visibleRows = Math.max(1, (useTerminalSize().rows || 24) - CHROME_ROWS - problems.length);
     const firstRow = Math.max(0, Math.min(selectedIndex - visibleRows + 1, states.length - visibleRows));
 
     return (
@@ -90,6 +97,7 @@ export function ProcessList(props: ProcessListProps) {
                 })}
                 {states.length === 0 ? <text color="brightBlack">{props.emptyText}</text> : null}
             </box>
+            {problems.map((problem) => <text height={1} color="yellow">{`! ${problem}`}</text>)}
             <Details state={current} notice={notice} outdatedText={props.outdatedText} />
             <text color="brightBlack">{props.help[0]}</text>
             <text color="brightBlack">{props.help[1]}</text>

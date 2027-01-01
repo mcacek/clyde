@@ -34,8 +34,35 @@ To uninstall, run `pnpm remove -g clyde`.
 }
 ```
 
-Only `command` is required. `cwd` is relative to the config file. A service with a
+Only `command` is required. `name` defaults to the folder's name. `cwd` is relative to the config file. A service with a
 `port` counts as running once that port accepts connections.
+
+### Includes
+
+A project can be composed from the `clyde.json` files of other folders, so each repo
+can commit its own services and scripts:
+
+```json
+{
+    "name": "Shop",
+    "include": ["./api", "~/Code/auth", { "path": "./legacy/api", "as": "old-api" }],
+    "services": {
+        "tunnel": { "command": "ngrok http 3000" }
+    }
+}
+```
+
+- Every file has the same format, so an included folder can also be opened by itself.
+- A path is a folder or a config file, relative to the including file.
+- Included entries are listed as `api/dev`. The prefix is the included file's `name`,
+  or `as` if given, and must be unique.
+- Editing or deleting an included entry changes the file that defines it. New entries
+  go in the project's own file.
+- An include that cannot be loaded is reported in the dashboard and left out. After
+  fixing it, press `o` and open the project again to reload.
+- An included file cannot have includes of its own.
+- Each project tracks its own processes. If two projects include the same service,
+  neither sees the one the other started.
 
 Services and scripts keep running when the dashboard closes, and it picks them up
 again next time. Their logs are in `~/.local/state/clyde`.

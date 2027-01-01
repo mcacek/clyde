@@ -22,9 +22,13 @@ const onOpenProjects = vi.fn();
 const onQuit = vi.fn();
 const editor = {
     projectName: 'Shop',
-    baseDir: '/shop',
+    problems: [] as string[],
+    locate: vi.fn((_kind: string, name: string | null) => (name === 'web'
+        ? { file: '/web/clyde.json', baseDir: '/web', included: true }
+        : { file: '/shop/clyde.json', baseDir: '/shop', included: false })),
+    reload: vi.fn(),
     load: vi.fn((_kind: string, name: string): EntryDraft => ({ name, command: 'pnpm dev', cwd: './api', port: '3000', env: ['A=1'] })),
-    save: vi.fn((_kind: string, _original: string | null, _draft: EntryDraft) => {}),
+    save: vi.fn((_kind: string, _original: string | null, draft: EntryDraft) => draft.name),
     remove: vi.fn(async (_kind: string, _name: string) => {}),
     renameProject: vi.fn((_name: string) => {}),
 };
@@ -268,4 +272,18 @@ describe('scripts tab', () => {
 
 it('formats durations', () => {
     expect([5_000, 65_000, 3_700_000, 90_000_000].map(formatDuration)).toEqual(['5s', '1m 5s', '1h 1m', '1d 1h']);
+});
+
+describe('includes', () => {
+    it('names the file when editing or deleting an included entry', async () => {
+        screen.fireKey('e');
+        expect(line('Edit api')).not.toContain('clyde.json');
+        screen.pressKeys(['escape', 'down', 'e']);
+        expect(line('Edit web')).toContain('/web/clyde.json');
+        screen.fireKey('escape');
+        await screen.waitFor(() => expect(line('○ web')).toContain('›')); // the selection is restored
+        screen.fireKey('d');
+        expect(line('every project using it')).toBeTruthy();
+        expect(line('/web/clyde.json')).toBeTruthy();
+    });
 });

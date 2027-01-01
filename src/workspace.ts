@@ -1,7 +1,6 @@
 import { existsSync } from 'node:fs';
-import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { ConfigError, createConfig, loadProject, missingConfig } from './config';
+import { ConfigError, createConfig, expandHome, loadProject, missingConfig } from './config';
 import { ConfigFileEditor, type ProjectEditor } from './config-editor';
 import { ProjectRegistry } from './project-registry';
 import { projectStateDir, RunStore, stateBaseDir } from './run-store';
@@ -28,7 +27,7 @@ export interface ProjectSummary {
 export interface ProjectSwitcher {
     readonly currentFile: string | undefined;
     projects(): ProjectSummary[];
-    /** Open a config file, or a folder containing one. */
+    /** Open a config file, or a folder containing one. Opening the current project reloads it. */
     open(path: string): void;
     /** Open a folder's project, creating its config if there is none. */
     addFolder(folder: string): void;
@@ -60,19 +59,19 @@ export class Workspace implements ProjectSwitcher {
     open(path: string): void {
         const project = loadProject(path); // throws before the open project is closed
         this.registry.add(project.file);
-        if (project.file === this.session?.file) return;
+        if (project.file === this.session?.file) return this.session.editor.reload();
 
         this.close();
         const stateDir = projectStateDir(project.file);
         const services = new Supervisor(project.services, new RunStore(stateDir));
         const scripts = new Supervisor(project.scripts, new RunStore(join(stateDir, 'scripts')));
-        const editor = new ConfigFileEditor(project.file, project.name, { services, scripts });
+        const editor = new ConfigFileEditor(project, { services, scripts });
         this.session = { file: project.file, services, scripts, editor };
     }
 
     addFolder(folder: string): void {
         if (folder.trim() === '') throw new ConfigError('Folder is required');
-        const path = resolve(folder.trim().replace(/^~(?=\/|$)/, homedir()));
+        const path = resolve(expandHome(folder.trim()));
         if (!existsSync(path)) throw new ConfigError(`${path} does not exist`);
         const missing = missingConfig(path);
         if (missing) createConfig(missing);

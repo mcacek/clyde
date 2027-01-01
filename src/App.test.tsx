@@ -79,3 +79,18 @@ it('adds a project', () => {
     expect(line('gamma')).toContain('[Services]');
     expect(line('No services yet')).toBeTruthy();
 });
+
+it('shows a broken include, and picks up the fix when the project is reopened', () => {
+    const write = (name: string, json: unknown) => writeFileSync(join(dir, name, 'clyde.json'), JSON.stringify(json));
+    write('beta', { name: 'beta', include: ['../alpha', '../gamma'], services: { own: { command: 'x' } } });
+    workspace.open(join(dir, 'beta'));
+    show();
+    expect(line('alpha/alpha-svc')).toBeTruthy();
+    expect(line('! ../gamma')).toContain('config file not found');
+
+    mkdirSync(join(dir, 'gamma'));
+    write('gamma', { services: { dev: { command: 'x' } } });
+    screen.pressKeys(['o', 'enter']);
+    expect(line('gamma/dev')).toBeTruthy();
+    expect(line('! ../gamma')).toBe('');
+});

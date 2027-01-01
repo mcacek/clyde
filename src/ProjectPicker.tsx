@@ -1,8 +1,8 @@
 /** @jsxImportSource @termuijs/jsx */
-import { homedir } from 'node:os';
 import { dirname } from 'node:path';
 import { useEffect, useInterval, useKeyboardNavigation, useKeymap, useState, useTerminalSize } from '@termuijs/jsx';
 import { Form } from './Form';
+import { shortenHome } from './config';
 import type { ProjectSummary, ProjectSwitcher } from './workspace';
 
 /** Title, borders, column titles, detail and help. */
@@ -123,9 +123,4 @@ function projectStatus({ error, running }: ProjectSummary): { icon: string; colo
     if (error) return { icon: '×', color: 'red', label: 'error' };
     if (running > 0) return { icon: '●', color: 'green', label: `${running} running` };
     return { icon: '○', color: 'brightBlack', label: 'idle' };
-}
-
-function shortenHome(path: string): string {
-    const home = homedir();
-    return path === home || path.startsWith(`${home}/`) ? `~${path.slice(home.length)}` : path;
 }

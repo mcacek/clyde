@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -33,7 +33,7 @@ beforeEach(() => {
     const project = loadProject(file);
     supervisor = new Supervisor(project.services, new RunStore(join(dir, 'state')));
     scripts = new Supervisor(project.scripts, new RunStore(join(dir, 'state', 'scripts')));
-    editor = new ConfigFileEditor(project.file, project.name, { services: supervisor, scripts });
+    editor = new ConfigFileEditor(project, { services: supervisor, scripts });
 });
 afterEach(async () => {
     await Promise.all(names().map((name) => supervisor.stop(name)));
@@ -146,4 +146,45 @@ it('edits scripts separately from services, creating the section when needed', a
     await editor.remove('scripts', 'seed');
     expect(json().scripts).toEqual({});
     expect(scripts.getStates()).toEqual([]);
+});
+
+it('edits an included entry in the file that defines it', async () => {
+    const included = join(dir, 'auth', 'clyde.json');
+    const includedJson = () => JSON.parse(readFileSync(included, 'utf8'));
+    mkdirSync(join(dir, 'auth'));
+    writeFileSync(included, JSON.stringify({ note: 'kept', services: { dev: { command: 'sleep 60' }, db: { command: 'db' } } }));
+    const root = { ...original, include: ['auth'] };
+    writeFileSync(file, JSON.stringify(root));
+    editor.reload();
+    expect(names()).toEqual(['api', 'web', 'auth/dev', 'auth/db']);
+    expect(editor.locate('services', 'auth/dev')).toMatchObject({ baseDir: join(dir, 'auth'), included: true });
+    expect(editor.locate('services', null)).toMatchObject({ baseDir: dir, included: false });
+
+    const loaded = editor.load('services', 'auth/dev');
+    expect(loaded.name).toBe('dev');
+    expect(() => editor.save('services', 'auth/dev', { ...loaded, name: 'db' })).toThrow('auth/db already exists');
+    expect(() => editor.save('services', null, draft({ name: 'auth/db' }))).toThrow('auth/db already exists');
+    expect(editor.save('services', 'auth/dev', { ...loaded, name: 'server', port: '3000' })).toBe('auth/server');
+    expect(includedJson()).toEqual({ note: 'kept', services: { server: { command: 'sleep 60', port: 3000 }, db: { command: 'db' } } });
+
+    await editor.remove('services', 'auth/db');
+    expect(Object.keys(includedJson().services)).toEqual(['server']);
+    expect(names()).toEqual(['api', 'web', 'auth/server']);
+    expect(json()).toEqual(root);
+});
+
+it('keeps a running service whose include breaks, and refuses to delete it', async () => {
+    const included = join(dir, 'auth.json');
+    writeFileSync(included, JSON.stringify({ name: 'auth', services: { dev: { command: 'sleep 60' } } }));
+    writeFileSync(file, JSON.stringify({ ...original, include: ['auth.json'] }));
+    editor.reload();
+    await supervisor.start('auth/dev');
+    const { pid } = state('auth/dev');
+
+    writeFileSync(included, '{');
+    editor.reload();
+    expect(editor.problems).toEqual([expect.stringContaining('auth.json: ')]);
+    expect(state('auth/dev')).toMatchObject({ status: 'running', pid });
+    await expect(editor.remove('services', 'auth/dev')).rejects.toThrow('Fix the includes first');
+    expect(state('auth/dev').status).toBe('running');
 });
