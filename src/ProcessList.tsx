@@ -106,15 +106,20 @@ export function ProcessList(props: ProcessListProps) {
 }
 
 function Details({ state, notice, outdatedText }: { state?: ServiceState; notice?: string; outdatedText: string }) {
+    const { config, status, ports = [] } = state ?? {};
+    const waitsForOtherPort = status === 'starting' && config?.port !== undefined && ports.length > 0 && !ports.includes(config.port);
+    const allPorts = ports.length > 1 ? `${ports.map((port) => `:${port}`).join(' ')}  ` : '';
     const message = state && ([state.error, state.lastOutput].filter(Boolean).join(': ') || 'No output yet');
     return (
         <box height={2}>
-            <text color="brightBlack">{state ? `$ ${state.config.command}` : ' '}</text>
+            <text color="brightBlack">{state ? `${allPorts}$ ${state.config.command}` : ' '}</text>
             {notice
                 ? <text color="red">{notice}</text>
-                : state?.outdated
-                    ? <text color="yellow">{outdatedText}</text>
-                    : <text color={state?.error ? 'red' : undefined}>{message ?? ' '}</text>}
+                : waitsForOtherPort
+                    ? <text color="yellow">{`Waiting for port ${config.port}, but it listens on ${ports.join(', ')}. Press e if that is right.`}</text>
+                    : state?.outdated
+                        ? <text color="yellow">{outdatedText}</text>
+                        : <text color={state?.error ? 'red' : undefined}>{message ?? ' '}</text>}
         </box>
     );
 }

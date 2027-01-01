@@ -230,3 +230,14 @@ describe('integrations', () => {
         expect(state().status).toBe('running');
     });
 });
+
+it('reports the port a service really listens on, until it stops', async () => {
+    const listenOnAny = 'node -e \'require("net").createServer().listen(0, function () { console.log(this.address().port) })\'';
+    setup(listenOnAny);
+    await supervisor.start('svc');
+    expect(state().ports).toBeUndefined();
+    await until(() => expect(state().ports).toEqual([Number(supervisor.readLog('svc'))]));
+    expect(state().status).toBe('running');
+    await supervisor.stop('svc');
+    expect(state().ports).toBeUndefined();
+});

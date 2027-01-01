@@ -10,7 +10,7 @@ import { scriptStatus, serviceStatus } from './status';
 import type { ServiceController, ServiceState } from './supervisor';
 
 const SERVICE_COLUMNS: Column[] = [
-    { title: 'PORT', width: 5, value: (s) => s.config.port ?? '-' },
+    { title: 'PORT', width: 6, value: formatPort },
     { title: 'PID', width: 8, value: (s) => (s.startedAt === undefined ? '-' : s.pid ?? '-') },
     { title: 'UPTIME', width: 8, value: (s, now) => (s.startedAt === undefined ? '-' : formatDuration(now - s.startedAt)) },
 ];
@@ -249,6 +249,12 @@ function entryFields(kind: Kind, draft: EntryDraft, baseDir: string): FormField[
         }]),
         { id: 'env', label: 'Env', values: draft.env, repeat: true, hint: 'Optional KEY=value, one per row. Clear a row to remove it' },
     ];
+}
+
+/** The configured port, unless the service turns out to listen elsewhere. A + stands for further ports. */
+function formatPort({ config: { port }, ports = [] }: ServiceState): string {
+    const main = port !== undefined && (ports.length === 0 || ports.includes(port)) ? port : ports[0];
+    return main === undefined ? '-' : `${main}${ports.length > 1 ? '+' : ''}`;
 }
 
 function summarize(states: readonly ServiceState[], failedLabel: string): string {

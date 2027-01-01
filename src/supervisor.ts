@@ -6,6 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import type { ServiceConfig } from './config';
 import { resolveEnvironment, type Env, type Integration } from './integrations/integration';
 import { toLines } from './log-text';
+import { listeningPorts } from './ports';
 import { isFromPreviousBoot, isGroupAlive, processIdentity, signalGroup } from './process';
 import type { RunRecord, RunStore } from './run-store';
 
@@ -16,6 +17,8 @@ export interface ServiceState {
     status: ServiceStatus;
     pid?: number;
     startedAt?: number;
+    /** TCP ports its processes listen on right now, ascending. Undefined when there are none. */
+    ports?: number[];
     /** Why the service crashed. */
     error?: string;
     /** Most recent non-empty line the service printed. */
@@ -39,6 +42,7 @@ export interface ServiceController {
 
 const LOG_VIEW_BYTES = 256 * 1024;
 const REFRESH_MS = 500;
+const PORT_SCAN_MS = 1000;
 const PORT_POLL_MS = 250;
 const GROUP_POLL_MS = 100;
 
@@ -61,6 +65,8 @@ export class Supervisor implements ServiceController {
     private readonly listeners = new Set<() => void>();
     private disposed = false;
     private readonly timer: ReturnType<typeof setInterval>;
+    private readonly portTimer: ReturnType<typeof setInterval>;
+    private scanning = false;
 
     constructor(
         services: ServiceConfig[],
@@ -72,12 +78,14 @@ export class Supervisor implements ServiceController {
         this.states = new Map(services.map((config) => [config.name, { config, status: 'stopped' }]));
         for (const record of store.list()) this.hydrate(record);
         this.timer = setInterval(() => this.refresh(), REFRESH_MS);
+        this.portTimer = setInterval(() => void this.scanPorts(), PORT_SCAN_MS);
     }
 
     /** Stop watching. Services keep running. */
     dispose(): void {
         this.disposed = true;
         clearInterval(this.timer);
+        clearInterval(this.portTimer);
         this.listeners.clear();
     }
 
@@ -183,7 +191,7 @@ export class Supervisor implements ServiceController {
             await sleep(GROUP_POLL_MS);
         }
         this.store.clear(name);
-        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined, outdated: undefined, lastRun: undefined });
+        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined, outdated: undefined, ports: undefined, lastRun: undefined });
     }
 
     async restart(name: string): Promise<void> {
@@ -282,6 +290,27 @@ export class Supervisor implements ServiceController {
         }
     }
 
+    /** Only for display: whether a service is ready depends on its configured port alone. */
+    private async scanPorts(): Promise<void> {
+        const active = [...this.states.values()].filter((s) => s.pid !== undefined && (s.status === 'starting' || s.status === 'running'));
+        if (this.scanning || active.length === 0) return;
+        this.scanning = true;
+        try {
+            const found = await listeningPorts(active.map((s) => s.pid!));
+            for (const { config: { name }, pid } of active) {
+                const current = this.states.get(name);
+                const ports = found.get(pid!);
+                // It may have been stopped or restarted during the scan.
+                if (this.disposed || current?.pid !== pid || isDeepStrictEqual(current?.ports, ports)) continue;
+                this.update(name, { ports });
+            }
+        } catch {
+            // Try again at the next tick.
+        } finally {
+            this.scanning = false;
+        }
+    }
+
     /** Work out how a process that is no longer running ended. */
     private settle(name: string, record: RunRecord | undefined): void {
         const exit = this.store.exit(name);
@@ -293,6 +322,7 @@ export class Supervisor implements ServiceController {
             pid: undefined,
             startedAt: undefined,
             outdated: undefined,
+            ports: undefined,
             error: expected ? undefined : code === undefined ? 'killed unexpectedly' : `exit code ${code}`,
             lastOutput: this.lastOutput(name),
             lastRun: record && exit && { startedAt: record.startedAt, finishedAt: exit.at, exitCode: exit.code },
