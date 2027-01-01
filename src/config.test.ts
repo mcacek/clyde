@@ -1,8 +1,8 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { loadProject, parseProject } from './config';
+import { createConfig, loadProject, missingConfig, parseProject } from './config';
 
 describe('parseProject', () => {
     it('applies defaults and resolves cwd against the config directory', () => {
@@ -50,5 +50,22 @@ describe('loadProject', () => {
         expect(() => loadProject(dir)).toThrow(`Cannot read project config ${file}`);
         writeFileSync(file, '{');
         expect(() => loadProject(dir)).toThrow(`${file} is not valid JSON`);
+    });
+
+    it('offers a config only for a folder that lacks one', () => {
+        expect(missingConfig(dir)).toBe(join(dir, 'curated.json'));
+        expect(missingConfig(join(dir, 'missing'))).toBeUndefined();
+        writeFileSync(join(dir, 'curated.json'), '{}');
+        expect(missingConfig(dir)).toBeUndefined();
+        expect(missingConfig(join(dir, 'curated.json'))).toBeUndefined();
+    });
+
+    it('creates a config that loads, and never overwrites one', () => {
+        const shop = join(dir, 'shop');
+        mkdirSync(shop);
+        const file = missingConfig(shop)!;
+        createConfig(file);
+        expect(loadProject(shop)).toMatchObject({ name: 'shop', services: [], scripts: [] });
+        expect(() => createConfig(file)).toThrow('EEXIST');
     });
 });

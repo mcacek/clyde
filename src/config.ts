@@ -1,5 +1,5 @@
-import { readFileSync, realpathSync, statSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { basename, dirname, join, resolve } from 'node:path';
 
 export const CONFIG_FILENAME = 'curated.json';
 
@@ -54,6 +54,20 @@ export function loadProject(path: string): LoadedProject {
         if (err instanceof ConfigError) throw new ConfigError(`${file}: ${err.message}`);
         throw err;
     }
+}
+
+/** The config file to create when `path` is a folder without one, otherwise undefined. */
+export function missingConfig(path: string): string | undefined {
+    const dir = resolve(path);
+    if (!existsSync(dir) || !statSync(dir).isDirectory()) return undefined;
+    const file = join(dir, CONFIG_FILENAME);
+    return existsSync(file) ? undefined : file;
+}
+
+/** Create an empty project named after its folder. Never overwrites a file. */
+export function createConfig(file: string): void {
+    const name = basename(resolve(file, '..')) || 'project';
+    writeFileSync(file, `${JSON.stringify({ name, services: {}, scripts: {} }, null, 4)}\n`, { flag: 'wx' });
 }
 
 /** Validate parsed JSON. Relative service directories resolve against `baseDir`. */

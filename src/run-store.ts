@@ -17,11 +17,14 @@ export interface RunRecord {
     stopping?: boolean;
 }
 
+export function stateBaseDir(): string {
+    return join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'curated-tui');
+}
+
 /** Per-project state directory, keyed by the config file's path. */
 export function projectStateDir(configFile: string): string {
-    const base = process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state');
     const hash = createHash('sha256').update(configFile).digest('hex').slice(0, 12);
-    return join(base, 'curated-tui', `${basename(dirname(configFile))}-${hash}`);
+    return join(stateBaseDir(), `${basename(dirname(configFile))}-${hash}`);
 }
 
 /** Stores each service's run record, exit code and log. */

@@ -18,6 +18,7 @@ const stop = vi.fn(async (_name: string) => {});
 const restart = vi.fn(async (_name: string) => {});
 const runScript = vi.fn(async (_name: string) => {});
 const stopScript = vi.fn(async (_name: string) => {});
+const onOpenProjects = vi.fn();
 const onQuit = vi.fn();
 const editor = {
     projectName: 'Shop',
@@ -62,7 +63,7 @@ beforeEach(() => {
         stop: stopScript,
         readLog: () => 'script output\n',
     };
-    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} onQuit={onQuit} />, { width: 80, height: 24 });
+    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} onOpenProjects={onOpenProjects} onQuit={onQuit} />, { width: 80, height: 24 });
 });
 afterEach(() => screen.unmount());
 

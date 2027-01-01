@@ -14,7 +14,8 @@ pnpm add -g .
 ```
 
 Then run `curated` in any project folder. It offers to create a `curated.json` if
-there isn't one. The command runs the build in this folder, so keep the folder in
+there isn't one. Once you have opened a project, running `curated` in a folder without
+one lists the projects you know. Press `o` in a dashboard to get to that list. The command runs the build in this folder, so keep the folder in
 place and run `pnpm install` and `pnpm build` after pulling or changing the source.
 
 To uninstall, run `pnpm remove -g curated-tui`.

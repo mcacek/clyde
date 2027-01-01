@@ -1,55 +1,46 @@
 #!/usr/bin/env bun
 /** @jsxImportSource @termuijs/jsx */
-import { join } from 'node:path';
 import { getCurrentApp, render, unmountAll } from '@termuijs/jsx';
-import { confirm, createConfig, missingConfig, parseCommand } from './cli';
-import { loadProject, type LoadedProject } from './config';
-import { ConfigFileEditor } from './config-editor';
-import { Dashboard } from './Dashboard';
-import { projectStateDir, RunStore } from './run-store';
-import { Supervisor } from './supervisor';
+import { App } from './App';
+import { confirm, parseCommand } from './cli';
+import { createConfig, missingConfig } from './config';
+import { Workspace } from './workspace';
 
-function fail(message: string): never {
-    console.error(message);
+const workspace = new Workspace();
+
+/** Open the project the arguments ask for, or none to start in the picker. */
+async function openInitialProject(): Promise<void> {
+    const command = parseCommand(process.argv.slice(2));
+    if (command.type === 'print') {
+        console.log(command.text);
+        process.exit(0);
+    }
+    const path = command.path ?? '.';
+    const missing = missingConfig(path);
+    if (missing && process.stdin.isTTY && process.stdout.isTTY) {
+        if (command.path === undefined && workspace.projects().length > 0) return;
+        if (!(await confirm(`There is no ${missing}. Create it?`))) process.exit(1);
+        createConfig(missing);
+    }
+    workspace.open(path);
+}
+
+try {
+    await openInitialProject();
+} catch (err) {
+    console.error((err as Error).message);
     process.exit(1);
 }
-
-async function openProject(): Promise<LoadedProject> {
-    try {
-        const command = parseCommand(process.argv.slice(2));
-        if (command.type === 'print') {
-            console.log(command.text);
-            process.exit(0);
-        }
-        const missing = missingConfig(command.path);
-        if (missing && process.stdin.isTTY && process.stdout.isTTY) {
-            if (!(await confirm(`There is no ${missing}. Create it?`))) process.exit(1);
-            createConfig(missing);
-        }
-        return loadProject(command.path);
-    } catch (err) {
-        return fail((err as Error).message);
-    }
-}
-
-const project = await openProject();
-const stateDir = projectStateDir(project.file);
-const services = new Supervisor(project.services, new RunStore(stateDir));
-const scripts = new Supervisor(project.scripts, new RunStore(join(stateDir, 'scripts')));
-const editor = new ConfigFileEditor(project.file, project.name, { services, scripts });
 
 const quit = () => {
     unmountAll();
     getCurrentApp()?.exit();
 };
 
-const exitCode = await render(<Dashboard services={services} scripts={scripts} editor={editor} onQuit={quit} />);
+const exitCode = await render(<App workspace={workspace} cwd={process.cwd()} onQuit={quit} />);
 
 // Processes deliberately outlive the UI; the next launch picks them up again.
-services.dispose();
-scripts.dispose();
-const running = [...services.getStates(), ...scripts.getStates()]
-    .filter((s) => s.pid !== undefined)
-    .map((s) => s.config.name);
+workspace.close();
+const running = workspace.projects().filter((p) => p.running > 0).map((p) => `${p.name} (${p.running})`);
 if (running.length > 0) console.log(`Still running: ${running.join(', ')}. Reopen the dashboard to manage them.`);
 process.exit(exitCode);

@@ -1,0 +1,81 @@
+/** @jsxImportSource @termuijs/jsx */
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { render, type TestInstance } from '@termuijs/testing';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { App } from './App';
+import { Workspace } from './workspace';
+
+let dir: string;
+let workspace: Workspace;
+let screen: TestInstance;
+
+const line = (text: string) => screen.lastFrame().find((row) => row.includes(text)) ?? '';
+const show = () => { screen = render(<App workspace={workspace} cwd={dir} onQuit={() => {}} />, { width: 100, height: 20 }); };
+
+beforeEach(() => {
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'curated-')));
+    vi.stubEnv('XDG_STATE_HOME', join(dir, 'state'));
+    workspace = new Workspace();
+    for (const name of ['alpha', 'beta']) {
+        mkdirSync(join(dir, name));
+        writeFileSync(join(dir, name, 'curated.json'), JSON.stringify({ name, services: { [`${name}-svc`]: { command: 'x' } } }));
+        workspace.open(join(dir, name));
+    }
+});
+afterEach(() => {
+    screen.unmount();
+    workspace.close();
+    vi.unstubAllEnvs();
+    rmSync(dir, { recursive: true });
+});
+
+it('switches projects from the dashboard', () => {
+    show();
+    expect(line('beta-svc')).toBeTruthy();
+    screen.fireKey('o');
+    expect(line('○ beta')).toContain('›');
+    expect(line('○ alpha')).toContain(join(dir, 'alpha'));
+    screen.fireKey('escape');
+    expect(line('beta-svc')).toBeTruthy();
+
+    screen.pressKeys(['o', 'down', 'enter']);
+    expect(line('alpha-svc')).toBeTruthy();
+    expect(line('beta-svc')).toBe('');
+});
+
+it('starts in the picker without an open project', () => {
+    workspace.close();
+    show();
+    expect(line('esc back')).toBe('');
+    screen.fireKey('escape');
+    expect(line('Projects')).toBeTruthy();
+    screen.fireKey('enter');
+    expect(line('beta-svc')).toBeTruthy();
+});
+
+it('shows why a project cannot be opened, and removes it from the list', () => {
+    rmSync(join(dir, 'alpha', 'curated.json'));
+    show();
+    screen.pressKeys(['o', 'down', 'enter']);
+    expect(line('Projects')).toBeTruthy();
+    expect(line('× alpha')).toContain('error');
+    expect(line('Cannot read project config')).toBeTruthy();
+    screen.fireKey('d');
+    expect(line('alpha')).toBe('');
+});
+
+it('adds a project', () => {
+    mkdirSync(join(dir, 'gamma'));
+    show();
+    screen.pressKeys(['o', 'n']);
+    screen.typeText('/nope');
+    screen.fireKey('enter');
+    expect(line('does not exist')).toBeTruthy();
+    screen.pressKeys(['backspace', 'backspace', 'backspace', 'backspace']);
+    screen.typeText('gamma');
+    screen.fireKey('enter');
+    expect(line('gamma')).toContain('[Services]');
+    expect(line('No services yet')).toBeTruthy();
+});

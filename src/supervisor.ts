@@ -56,6 +56,7 @@ export class Supervisor implements ServiceController {
     private states: Map<string, ServiceState>;
     private readonly stops = new Map<string, Promise<void>>();
     private readonly listeners = new Set<() => void>();
+    private disposed = false;
     private readonly timer: ReturnType<typeof setInterval>;
 
     constructor(services: ServiceConfig[], private readonly store: RunStore, private readonly killAfterMs = 5000) {
@@ -66,6 +67,7 @@ export class Supervisor implements ServiceController {
 
     /** Stop watching. Services keep running. */
     dispose(): void {
+        this.disposed = true;
         clearInterval(this.timer);
         this.listeners.clear();
     }
@@ -233,7 +235,7 @@ export class Supervisor implements ServiceController {
 
         const isStarting = () => {
             const current = this.states.get(name);
-            return current?.pid === pid && current.status === 'starting';
+            return !this.disposed && current?.pid === pid && current.status === 'starting';
         };
         while (!(await isPortOpen(port))) {
             await sleep(PORT_POLL_MS);
@@ -296,7 +298,7 @@ export class Supervisor implements ServiceController {
     }
 }
 
-function isRunning({ pid, identity }: RunRecord): boolean {
+export function isRunning({ pid, identity }: RunRecord): boolean {
     return processIdentity(pid) === identity;
 }
 

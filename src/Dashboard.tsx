@@ -27,6 +27,7 @@ export interface DashboardProps {
     services: ServiceController;
     scripts: ServiceController;
     editor: ProjectEditor;
+    onOpenProjects: () => void;
     onQuit: () => void;
 }
 
@@ -37,7 +38,7 @@ type View =
     | { type: 'delete'; name: string }
     | { type: 'project' };
 
-export function Dashboard({ services, scripts, editor, onQuit }: DashboardProps) {
+export function Dashboard({ services, scripts, editor, onOpenProjects, onQuit }: DashboardProps) {
     const serviceStates = useStates(services);
     const scriptStates = useStates(scripts);
 
@@ -154,9 +155,10 @@ export function Dashboard({ services, scripts, editor, onQuit }: DashboardProps)
     const keys = [
         { key: 'n', action: () => open({ type: 'edit', original: null, draft: { name: '', command: '', cwd: '', port: '', env: [] } }) },
         { key: 'p', action: () => open({ type: 'project' }) },
+        { key: 'o', action: onOpenProjects },
         { key: 'q', action: onQuit },
     ];
-    const helpEdit = 'e edit  n new  d delete  p project name';
+    const helpEdit = 'e edit  n new  d delete  p project name  o projects';
 
     if (isScript) {
         return (

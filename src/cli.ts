@@ -1,5 +1,3 @@
-import { existsSync, statSync, writeFileSync } from 'node:fs';
-import { basename, join, resolve } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { parseArgs } from 'node:util';
 import { version } from '../package.json';
@@ -8,13 +6,14 @@ import { CONFIG_FILENAME } from './config';
 const HELP = `Usage: curated [path]
 
 Opens the dashboard for a project. The path is a config file, or a folder
-containing ${CONFIG_FILENAME}. It defaults to the current folder.
+containing ${CONFIG_FILENAME}. Without a path it opens the current folder's project,
+or lists the projects you have opened before if the folder has none.
 
 Options:
   -h, --help     Show this help
   -v, --version  Show the version`;
 
-export type Command = { type: 'open'; path: string } | { type: 'print'; text: string };
+export type Command = { type: 'open'; path?: string } | { type: 'print'; text: string };
 
 /** Throws with a message fit for the user when the arguments are wrong. */
 export function parseCommand(args: string[]): Command {
@@ -26,21 +25,7 @@ export function parseCommand(args: string[]): Command {
     if (values.help) return { type: 'print', text: HELP };
     if (values.version) return { type: 'print', text: version };
     if (positionals.length > 1) throw new Error(`Expected one path, got ${positionals.length}. See curated --help`);
-    return { type: 'open', path: positionals[0] ?? '.' };
-}
-
-/** The config file to create when `path` is a folder without one, otherwise undefined. */
-export function missingConfig(path: string): string | undefined {
-    const dir = resolve(path);
-    if (!existsSync(dir) || !statSync(dir).isDirectory()) return undefined;
-    const file = join(dir, CONFIG_FILENAME);
-    return existsSync(file) ? undefined : file;
-}
-
-/** Create an empty project named after its folder. Never overwrites a file. */
-export function createConfig(file: string): void {
-    const name = basename(resolve(file, '..')) || 'project';
-    writeFileSync(file, `${JSON.stringify({ name, services: {}, scripts: {} }, null, 4)}\n`, { flag: 'wx' });
+    return { type: 'open', path: positionals[0] };
 }
 
 /** Ask a yes/no question. Enter means yes; Ctrl+C and end of input mean no. */
