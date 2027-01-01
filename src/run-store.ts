@@ -63,6 +63,16 @@ export class RunStore {
         rmSync(this.path(name, 'exit'), { force: true });
     }
 
+    /** Forget a service entirely, including its log. */
+    remove(name: string): void {
+        this.clear(name);
+        rmSync(this.path(name, 'log'), { force: true });
+    }
+
+    renameLog(from: string, to: string): void {
+        if (existsSync(this.path(from, 'log'))) renameSync(this.path(from, 'log'), this.path(to, 'log'));
+    }
+
     exitCode(name: string): number | undefined {
         const file = this.path(name, 'exit');
         return existsSync(file) ? Number(readFileSync(file, 'utf8')) : undefined;

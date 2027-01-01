@@ -1,7 +1,8 @@
 import { spawn } from 'node:child_process';
-import { closeSync } from 'node:fs';
+import { closeSync, existsSync } from 'node:fs';
 import { connect } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { isDeepStrictEqual } from 'node:util';
 import type { ServiceConfig } from './config';
 import { toLines } from './log-text';
 import { isFromPreviousBoot, isGroupAlive, processIdentity, signalGroup } from './process';
@@ -18,6 +19,8 @@ export interface ServiceState {
     error?: string;
     /** Most recent non-empty line the service printed. */
     lastOutput?: string;
+    /** The process was started with settings that have been edited since. */
+    outdated?: boolean;
 }
 
 /** What the dashboard needs; lets tests supply fixed states. */
@@ -26,6 +29,7 @@ export interface ServiceController {
     subscribe(listener: () => void): () => void;
     start(name: string): Promise<void>;
     stop(name: string): Promise<void>;
+    restart(name: string): Promise<void>;
     /** Recent raw output, up to the last 256 KB. */
     readLog(name: string): string;
 }
@@ -47,7 +51,8 @@ const WRAPPER = '/bin/sh -c "$1"; code=$?; echo "$code" > "$2.tmp" && mv "$2.tmp
  * watched the same way, through the pid and the files, never the child handle.
  */
 export class Supervisor implements ServiceController {
-    private readonly states: Map<string, ServiceState>;
+    private states: Map<string, ServiceState>;
+    private readonly stops = new Map<string, Promise<void>>();
     private readonly listeners = new Set<() => void>();
     private readonly timer: ReturnType<typeof setInterval>;
 
@@ -86,12 +91,16 @@ export class Supervisor implements ServiceController {
 
         // Otherwise the readiness check would mistake the other process for this service.
         if (config.port !== undefined && (await isPortOpen(config.port))) {
-            if (this.state(name).status === 'starting') {
+            if (this.states.get(name)?.status === 'starting') {
                 this.update(name, { status: 'crashed', error: `port ${config.port} is already in use` });
             }
             return;
         }
-        if (this.state(name).status !== 'starting') return; // stopped during the port check
+        if (this.states.get(name)?.status !== 'starting') return; // stopped during the port check
+        if (!existsSync(config.cwd)) {
+            this.update(name, { status: 'crashed', error: `directory not found: ${config.cwd}` });
+            return;
+        }
 
         this.store.clear(name);
         const log = this.store.openLog(name);
@@ -116,8 +125,14 @@ export class Supervisor implements ServiceController {
         await this.adopt(record);
     }
 
-    /** Resolves once the whole process group is gone. */
-    async stop(name: string): Promise<void> {
+    /** Resolves once the whole process group is gone, also when a stop was already under way. */
+    stop(name: string): Promise<void> {
+        const pending = this.stops.get(name) ?? this.stopNow(name).finally(() => this.stops.delete(name));
+        this.stops.set(name, pending);
+        return pending;
+    }
+
+    private async stopNow(name: string): Promise<void> {
         const { status, pid } = this.state(name);
         if (status !== 'starting' && status !== 'running') return;
         const record = this.store.read(name);
@@ -140,7 +155,49 @@ export class Supervisor implements ServiceController {
             await sleep(GROUP_POLL_MS);
         }
         this.store.clear(name);
-        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined });
+        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined, outdated: undefined });
+    }
+
+    async restart(name: string): Promise<void> {
+        await this.stop(name);
+        if (this.states.has(name)) await this.start(name);
+    }
+
+    /**
+     * Switch to an edited list of services. Running processes are left alone: new
+     * settings apply at the next start, and removed services stay listed until stopped.
+     */
+    reconfigure(services: ServiceConfig[]): void {
+        const old = this.states;
+        this.states = new Map();
+        for (const config of services) {
+            const state = old.get(config.name) ?? { config, status: 'stopped' };
+            const launched = state.pid === undefined ? undefined : this.store.read(config.name)?.config;
+            this.states.set(config.name, {
+                ...state, config, outdated: launched && !isSameConfig(launched, config),
+            });
+        }
+        for (const [name, state] of old) {
+            const active = state.status !== 'stopped' && state.status !== 'crashed';
+            if (active && !this.states.has(name)) this.states.set(name, state);
+        }
+        this.notify();
+    }
+
+    /** Carry a stopped service's log over to its new name. Call before `reconfigure`. */
+    renameStopped(from: string, to: string): void {
+        this.store.clear(from);
+        this.store.renameLog(from, to);
+        const state = this.states.get(from);
+        if (state) this.states.set(to, state);
+        this.states.delete(from);
+    }
+
+    /** Drop a stopped service and its files. */
+    forget(name: string): void {
+        this.states.delete(name);
+        this.store.remove(name);
+        this.notify();
     }
 
     readLog(name: string): string {
@@ -163,14 +220,18 @@ export class Supervisor implements ServiceController {
 
     /** Track a live process. Resolves once it is ready or no longer starting. */
     private async adopt({ config, pid, startedAt }: RunRecord): Promise<void> {
-        const { name, port } = config;
+        const { name, port } = config; // as launched, which may differ from the current config
         this.update(name, {
             status: port === undefined ? 'running' : 'starting',
             pid, startedAt, error: undefined, lastOutput: this.lastOutput(name),
+            outdated: !isSameConfig(config, this.state(name).config),
         });
         if (port === undefined) return;
 
-        const isStarting = () => this.state(name).pid === pid && this.state(name).status === 'starting';
+        const isStarting = () => {
+            const current = this.states.get(name);
+            return current?.pid === pid && current.status === 'starting';
+        };
         while (!(await isPortOpen(port))) {
             await sleep(PORT_POLL_MS);
             if (!isStarting()) return;
@@ -202,6 +263,7 @@ export class Supervisor implements ServiceController {
             status: expected ? 'stopped' : 'crashed',
             pid: undefined,
             startedAt: undefined,
+            outdated: undefined,
             error: expected ? undefined : code === undefined ? 'killed unexpectedly' : `exit code ${code}`,
             lastOutput: this.lastOutput(name),
         });
@@ -218,13 +280,23 @@ export class Supervisor implements ServiceController {
     }
 
     private update(name: string, patch: Partial<ServiceState>): void {
-        this.states.set(name, { ...this.state(name), ...patch });
+        const state = this.states.get(name);
+        if (!state) return; // deleted while an operation was in flight
+        this.states.set(name, { ...state, ...patch });
+        this.notify();
+    }
+
+    private notify(): void {
         for (const listener of this.listeners) listener();
     }
 }
 
 function isRunning({ pid, identity }: RunRecord): boolean {
     return processIdentity(pid) === identity;
+}
+
+function isSameConfig(a: ServiceConfig, b: ServiceConfig): boolean {
+    return isDeepStrictEqual(JSON.parse(JSON.stringify(a)), JSON.parse(JSON.stringify(b))); // drop undefined keys
 }
 
 /** Dev servers bind to IPv4, IPv6 or both, so either counts. */

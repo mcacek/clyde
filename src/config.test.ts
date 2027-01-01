@@ -23,7 +23,6 @@ describe('parseProject', () => {
         [[], 'config must be an object'],
         [{ services: { a: { command: 'x' } } }, 'name must be a non-empty string'],
         [{ name: 'p' }, 'services must be an object'],
-        [{ name: 'p', services: {} }, 'at least one service'],
         [{ name: 'p', services: { a: {} } }, 'services.a.command must be a non-empty string'],
         [{ name: 'p', services: { a: { command: 'x', port: '80' } } }, 'services.a.port must be an integer'],
         [{ name: 'p', services: { a: { command: 'x', env: { N: 1 } } } }, 'services.a.env.N must be a string'],

@@ -2,6 +2,7 @@
 import { render, type TestInstance } from '@termuijs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Dashboard, formatDuration } from './Dashboard';
+import type { ServiceDraft } from './config-editor';
 import type { ServiceState } from './supervisor';
 
 function service(name: string, patch: Partial<ServiceState> = {}): ServiceState {
@@ -14,7 +15,16 @@ let screen: TestInstance;
 let log: string;
 const start = vi.fn(async (_name: string) => {});
 const stop = vi.fn(async (_name: string) => {});
+const restart = vi.fn(async (_name: string) => {});
 const onQuit = vi.fn();
+const editor = {
+    projectName: 'Shop',
+    baseDir: '/shop',
+    loadService: vi.fn((name: string): ServiceDraft => ({ name, command: 'pnpm dev', cwd: './api', port: '3000', env: ['A=1'] })),
+    saveService: vi.fn((_original: string | null, _draft: ServiceDraft) => {}),
+    deleteService: vi.fn(async (_name: string) => {}),
+    renameProject: vi.fn((_name: string) => {}),
+};
 
 const line = (text: string) => screen.lastFrame().find((row) => row.includes(text)) ?? '';
 
@@ -32,9 +42,10 @@ beforeEach(() => {
         subscribe: (fn: () => void) => { notify = fn; return () => {}; },
         start,
         stop,
+        restart,
         readLog: () => log,
     };
-    screen = render(<Dashboard projectName="Shop" services={services} onQuit={onQuit} />, { width: 80, height: 24 });
+    screen = render(<Dashboard services={services} editor={editor} onQuit={onQuit} />, { width: 80, height: 24 });
 });
 afterEach(() => screen.unmount());
 
@@ -114,6 +125,77 @@ describe('LogView', () => {
         log = '';
         screen.fireKey('l');
         expect(screen.renderToString()).toContain('No output yet');
+    });
+});
+
+describe('editing', () => {
+    const type = (text: string) => screen.typeText(text);
+
+    it('edits the selected service', () => {
+        screen.fireKey('e');
+        expect(line('Edit api')).toBeTruthy();
+        expect(line('Command')).toContain('pnpm dev');
+        screen.fireKey('down');
+        type(' --q'); // letters that are shortcuts elsewhere are just text
+        screen.pressKeys(['down', 'down', 'down', 'down']);
+        type('B=x=y');
+        screen.fireKey('enter');
+        expect(editor.saveService.mock.calls).toEqual([
+            ['api', { name: 'api', command: 'pnpm dev --q', cwd: './api', port: '3000', env: ['A=1', 'B=x=y', ''] }],
+        ]);
+        expect(onQuit).not.toHaveBeenCalled();
+        expect(line('Shop')).toBeTruthy();
+    });
+
+    it('keeps the form open and shows why saving failed', () => {
+        editor.saveService.mockImplementationOnce(() => { throw new Error('Name is required'); });
+        screen.fireKey('n');
+        type('x');
+        screen.fireKey('enter');
+        expect(line('Name is required')).toBeTruthy();
+        expect(line('New service')).toBeTruthy();
+        expect(editor.saveService.mock.calls[0]![0]).toBeNull();
+        screen.fireKey('escape');
+        expect(line('Shop')).toBeTruthy();
+    });
+
+    it('asks before deleting', () => {
+        screen.fireKey('d');
+        expect(line('Delete api?')).toBeTruthy();
+        expect(screen.renderToString()).toContain('will be stopped first');
+        screen.fireKey('n');
+        expect(editor.deleteService).not.toHaveBeenCalled();
+        screen.fireKey('d');
+        screen.fireKey('y');
+        expect(editor.deleteService.mock.calls).toEqual([['api']]);
+    });
+
+    it('renames the project', () => {
+        screen.fireKey('p');
+        type('2');
+        screen.fireKey('enter');
+        expect(editor.renameProject.mock.calls).toEqual([['Shop2']]);
+    });
+
+    it('explains when a service cannot be edited, and when it needs a restart', async () => {
+        editor.loadService.mockImplementationOnce(() => { throw new Error('not in the config'); });
+        screen.fireKey('e');
+        expect(line('not in the config')).toBeTruthy();
+        screen.fireKey('l');
+        screen.fireKey('escape');
+        states = [{ ...states[0]!, outdated: true }, ...states.slice(1)];
+        notify();
+        await screen.waitFor(() => expect(line('Press r to restart')).toBeTruthy());
+        screen.fireKey('r');
+        expect(restart.mock.calls).toEqual([['api']]);
+    });
+
+    it('handles a project without services', async () => {
+        states = [];
+        notify();
+        await screen.waitFor(() => expect(line('Press n to add one')).toBeTruthy());
+        screen.pressKeys(['s', 'r', 'l', 'e', 'd', 'enter']);
+        expect(line('Press n to add one')).toBeTruthy();
     });
 });
 

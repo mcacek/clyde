@@ -57,7 +57,6 @@ export function loadProject(path: string): LoadedProject {
 export function parseProject(json: unknown, baseDir: string): ProjectConfig {
     const root = asObject(json, 'config');
     const services = Object.entries(asObject(root.services, 'services'));
-    if (services.length === 0) throw new ConfigError('services must define at least one service');
 
     return {
         name: asString(root.name, 'name'),
