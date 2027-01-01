@@ -4,6 +4,7 @@ import { connect } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import type { ServiceConfig } from './config';
+import { resolveEnvironment, type Env, type Integration } from './integrations/integration';
 import { toLines } from './log-text';
 import { isFromPreviousBoot, isGroupAlive, processIdentity, signalGroup } from './process';
 import type { RunRecord, RunStore } from './run-store';
@@ -54,12 +55,19 @@ const WRAPPER = '/bin/sh -c "$1"; code=$?; echo "$code" > "$2.tmp" && mv "$2.tmp
  */
 export class Supervisor implements ServiceController {
     private states: Map<string, ServiceState>;
+    /** The latest start of each service, so one that was overtaken while waiting can tell. */
+    private readonly launches = new Map<string, symbol>();
     private readonly stops = new Map<string, Promise<void>>();
     private readonly listeners = new Set<() => void>();
     private disposed = false;
     private readonly timer: ReturnType<typeof setInterval>;
 
-    constructor(services: ServiceConfig[], private readonly store: RunStore, private readonly killAfterMs = 5000) {
+    constructor(
+        services: ServiceConfig[],
+        private readonly store: RunStore,
+        private readonly killAfterMs = 5000,
+        private readonly integrations: readonly Integration[] = [],
+    ) {
         this.states = new Map(services.map((config) => [config.name, { config, status: 'stopped' }]));
         for (const record of store.list()) this.hydrate(record);
         this.timer = setInterval(() => this.refresh(), REFRESH_MS);
@@ -94,24 +102,38 @@ export class Supervisor implements ServiceController {
             lastRun: undefined,
         });
 
+        const launch = Symbol(name);
+        this.launches.set(name, launch);
+        // False once it was stopped, and perhaps started again, during one of the waits below.
+        const isCurrent = () => this.launches.get(name) === launch && this.states.get(name)?.status === 'starting';
+
         // Otherwise the readiness check would mistake the other process for this service.
         if (config.port !== undefined && (await isPortOpen(config.port))) {
-            if (this.states.get(name)?.status === 'starting') {
+            if (isCurrent()) {
                 this.update(name, { status: 'crashed', error: `port ${config.port} is already in use` });
             }
             return;
         }
-        if (this.states.get(name)?.status !== 'starting') return; // stopped during the port check
+        if (!isCurrent()) return;
         if (!existsSync(config.cwd)) {
             this.update(name, { status: 'crashed', error: `directory not found: ${config.cwd}` });
             return;
         }
 
+        let env: Env;
+        try {
+            env = await resolveEnvironment(this.integrations, { cwd: config.cwd, env: process.env });
+        } catch (err) {
+            if (isCurrent()) this.update(name, { status: 'crashed', error: (err as Error).message });
+            return;
+        }
+        if (!isCurrent()) return;
+
         this.store.clear(name);
         const log = this.store.openLog(name);
         const child = spawn('/bin/sh', ['-c', WRAPPER, 'sh', config.command, this.store.path(name, 'exit')], {
             cwd: config.cwd,
-            env: { ...process.env, ...config.env },
+            env: { ...env, ...config.env } as NodeJS.ProcessEnv,
             detached: true,
             stdio: ['ignore', log, log],
         });

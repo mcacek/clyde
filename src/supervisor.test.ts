@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceConfig } from './config';
+import type { Integration } from './integrations/integration';
 import { RunStore } from './run-store';
 import { Supervisor, type ServiceState } from './supervisor';
 
@@ -74,7 +75,7 @@ describe('Supervisor', () => {
         setup('echo boom >&2; exit 3');
         await supervisor.start('svc');
         await until(() => expect(state()).toMatchObject({ status: 'crashed', error: 'exit code 3', lastOutput: 'boom' }));
-        void supervisor.start('svc');
+        await supervisor.start('svc');
         expect(state()).toMatchObject({ status: 'running', error: undefined });
     });
 
@@ -195,5 +196,37 @@ describe('after a relaunch', () => {
         await supervisor.stop('svc');
         await until(() => expect(other.getStates()[0]!.status).toBe('stopped'));
         other.dispose();
+    });
+});
+
+describe('integrations', () => {
+    const start = (command: string, environment: Integration['environment']) => {
+        services = [{ name: 'svc', command, cwd: dir, env: { GREETING: 'hi' } }];
+        supervisor = new Supervisor(services, store, undefined, [{ name: 'tool', environment }]);
+        return supervisor.start('svc');
+    };
+
+    it('sets up the environment, which the service\'s own settings override', async () => {
+        await start('echo "$TOOL $GREETING"; sleep 60', async ({ cwd }) => ({ TOOL: cwd, GREETING: 'tool' }));
+        await until(() => expect(supervisor.readLog('svc')).toBe(`${dir} hi\n`));
+    });
+
+    it('does not launch when an integration fails', async () => {
+        await start('echo ran', async () => { throw new Error('version not installed'); });
+        expect(state()).toMatchObject({ status: 'crashed', error: 'tool: version not installed', pid: undefined });
+        expect(supervisor.readLog('svc')).toBe('');
+    });
+
+    it('launches once when stopped and started again during the setup', async () => {
+        const ready: (() => void)[] = [];
+        const first = start('echo ran; sleep 60', () => new Promise((resolve) => ready.push(() => resolve({}))));
+        await until(() => expect(ready).toHaveLength(1));
+        await supervisor.stop('svc');
+        const second = supervisor.start('svc');
+        await until(() => expect(ready).toHaveLength(2));
+        ready.forEach((resolve) => resolve());
+        await Promise.all([first, second]);
+        await until(() => expect(supervisor.readLog('svc')).toBe('ran\n'));
+        expect(state().status).toBe('running');
     });
 });
