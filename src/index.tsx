@@ -1,23 +1,38 @@
+#!/usr/bin/env bun
 /** @jsxImportSource @termuijs/jsx */
 import { join } from 'node:path';
 import { getCurrentApp, render, unmountAll } from '@termuijs/jsx';
-import { ConfigError, loadProject, type LoadedProject } from './config';
+import { confirm, createConfig, missingConfig, parseCommand } from './cli';
+import { loadProject, type LoadedProject } from './config';
 import { ConfigFileEditor } from './config-editor';
 import { Dashboard } from './Dashboard';
 import { projectStateDir, RunStore } from './run-store';
 import { Supervisor } from './supervisor';
 
-function loadOrExit(path: string): LoadedProject {
+function fail(message: string): never {
+    console.error(message);
+    process.exit(1);
+}
+
+async function openProject(): Promise<LoadedProject> {
     try {
-        return loadProject(path);
+        const command = parseCommand(process.argv.slice(2));
+        if (command.type === 'print') {
+            console.log(command.text);
+            process.exit(0);
+        }
+        const missing = missingConfig(command.path);
+        if (missing && process.stdin.isTTY && process.stdout.isTTY) {
+            if (!(await confirm(`There is no ${missing}. Create it?`))) process.exit(1);
+            createConfig(missing);
+        }
+        return loadProject(command.path);
     } catch (err) {
-        if (!(err instanceof ConfigError)) throw err;
-        console.error(err.message);
-        process.exit(1);
+        return fail((err as Error).message);
     }
 }
 
-const project = loadOrExit(process.argv[2] ?? '.');
+const project = await openProject();
 const stateDir = projectStateDir(project.file);
 const services = new Supervisor(project.services, new RunStore(stateDir));
 const scripts = new Supervisor(project.scripts, new RunStore(join(stateDir, 'scripts')));
