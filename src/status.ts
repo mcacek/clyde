@@ -7,8 +7,8 @@ export interface StatusLabel {
 }
 
 // Named ANSI colors follow the user's terminal theme. Icons differ by shape so
-// status does not depend on color alone. Each must be one column wide to termui's
-// stringWidth (✓ and ✖ are not), or the rest of the row is drawn in the wrong place.
+// status does not depend on color alone. Each must be one column wide, or the
+// rest of the row is drawn in the wrong place.
 // Stick to characters that common monospace fonts have: when Ghostty finds no font for
 // one, as happened with ◐, it leaves out the whole row.
 const SERVICE: Record<ServiceStatus, StatusLabel> = {

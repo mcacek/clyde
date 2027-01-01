@@ -1,2 +1,4 @@
 allowBuilds:
   esbuild: true
+patchedDependencies:
+  '@termuijs/core@0.3.1': patches/@termuijs__core@0.3.1.patch
