@@ -101,6 +101,14 @@ can commit its own services and scripts:
 Services and scripts keep running when the dashboard closes, and it picks them up
 again next time. Their logs are in `~/.local/state/clyde`.
 
+## Logs
+
+On a terminal of at least 100 columns, the log of the selected service or script is shown
+next to the list. `PgUp`, `PgDn`, `Home` and `End` scroll it, and `End` follows new output
+again. On a narrower one the list takes the whole width, with more columns.
+
+Press `l` for the log on the whole screen.
+
 ## Tool integrations
 
 Tools such as version managers often rely on a shell hook that runs when you `cd`.

@@ -1,6 +1,11 @@
 /** @jsxImportSource @termuijs/jsx */
 import { render, type TestInstance } from '@termuijs/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+// Tests run without a terminal, so the size is set here. 0 means unknown, which gives 80 columns.
+const size = vi.hoisted(() => ({ cols: 0, rows: 0 }));
+vi.mock('@termuijs/jsx', async (original) => ({ ...(await original<typeof import('@termuijs/jsx')>()), useTerminalSize: () => size }));
+
 import { Dashboard, formatDuration } from './Dashboard';
 import type { EntryDraft } from './config-editor';
 import type { ServiceState } from './supervisor';
@@ -13,6 +18,13 @@ let states: ServiceState[];
 let notify: () => void;
 let screen: TestInstance;
 let log: string;
+const controller = {
+    getStates: () => states,
+    subscribe: (fn: () => void) => { notify = fn; return () => {}; },
+    start: (name: string) => start(name),
+    stop: (name: string) => stop(name),
+    restart: (name: string) => restart(name),
+};
 const start = vi.fn(async (_name: string) => {});
 const stop = vi.fn(async (_name: string) => {});
 const restart = vi.fn(async (_name: string) => {});
@@ -313,5 +325,65 @@ describe('ports', () => {
         expect(line(':3000 :24678  $ run-api')).toBeTruthy();
         await show(3000, { status: 'starting', ports: [3001] });
         expect(line('Waiting for port 3000, but it listens on 3001')).toBeTruthy();
+    });
+});
+
+describe('next to the list on a wide terminal', () => {
+    beforeEach(() => {
+        screen.unmount();
+        Object.assign(size, { cols: 120, rows: 24 });
+        const scripts = { ...controller, getStates: () => [service('seed'), service('lint')], readLog: (name: string) => `${name} output\n`, start: runScript };
+        const services = { ...controller, readLog: (name: string) => (name === 'api' ? log : `${name} output\n`) };
+        screen = render(
+            <Dashboard services={services} scripts={scripts} editor={editor} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />,
+            { width: 120, height: 24 },
+        );
+    });
+    afterEach(() => void Object.assign(size, { cols: 0, rows: 0 }));
+
+    it('shows the log of the selected service', async () => {
+        expect(line('● api')).toMatch(/3000.*line \d+\./);
+        expect(line('api log')).toMatch(/PID 4242\s+UPTIME 2m 5s\s+following/);
+        expect(line('line 50.')).toBeTruthy();
+        log += 'line 51.\n';
+        await screen.waitFor(() => expect(line('line 51.')).toBeTruthy());
+
+        screen.fireKey('down');
+        expect(line('web log')).toBeTruthy();
+        expect(line('web output')).toBeTruthy();
+        expect(line('line 51.')).toBe('');
+    });
+
+    it('scrolls the log without moving the selection, until another one is selected', () => {
+        screen.fireKey('pageup');
+        expect(line('api log')).toContain('paused');
+        expect(line('line 50.')).toBe('');
+        screen.fireKey('home');
+        expect(line('line 1.')).toBeTruthy();
+        expect(line('● api')).toContain('›');
+        screen.fireKey('end');
+        expect(line('api log')).toContain('following');
+
+        screen.fireKey('pageup');
+        screen.pressKeys(['down', 'up']);
+        expect(line('api log')).toContain('following');
+    });
+
+    it('wraps long lines without losing any text', async () => {
+        const words = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
+        log = `${words}\n`;
+        await screen.waitFor(() => expect(line('word59')).toBeTruthy());
+        const pane = screen.lastFrame().slice(3).map((row) => row.split('│')[3] ?? '');
+        expect(pane.join('').replace(/\s/g, '')).toContain(words.replaceAll(' ', ''));
+    });
+
+    it('runs a script without leaving the list, and still opens the full log', () => {
+        screen.pressKeys(['tab', 'down', 'enter']);
+        expect(runScript.mock.calls).toEqual([['lint']]);
+        expect(line('lint output')).toBeTruthy();
+        expect(line('[Scripts]')).toBeTruthy();
+        screen.fireKey('l');
+        expect(line('lint logs')).toBeTruthy();
+        expect(line('[Scripts]')).toBe('');
     });
 });
