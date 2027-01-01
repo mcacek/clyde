@@ -287,3 +287,31 @@ describe('includes', () => {
         expect(line('/web/clyde.json')).toBeTruthy();
     });
 });
+
+describe('ports', () => {
+    const show = async (port: number | undefined, patch: Partial<ServiceState>) => {
+        states = [service('api', { status: 'running', pid: 1, startedAt: Date.now(), ...patch })];
+        states[0]!.config.port = port;
+        notify();
+        await screen.waitFor(() => expect(line('Shop')).toContain('/1 running'));
+        return line('● api') || line('api');
+    };
+
+    it.each([
+        [undefined, undefined, / - /],
+        [undefined, [3001], / 3001 /],
+        [3000, undefined, / 3000 /],
+        [9229, [3000, 9229], / 9229\+ /],
+        [undefined, [3000, 24678], / 3000\+ /],
+        [3000, [3001], / 3001 /],
+    ])('with port %j configured and %j open', async (port, ports, expected) => {
+        expect(await show(port, { ports })).toMatch(expected);
+    });
+
+    it('lists several ports, and explains a service that waits for the wrong one', async () => {
+        await show(undefined, { ports: [3000, 24678] });
+        expect(line(':3000 :24678  $ run-api')).toBeTruthy();
+        await show(3000, { status: 'starting', ports: [3001] });
+        expect(line('Waiting for port 3000, but it listens on 3001')).toBeTruthy();
+    });
+});

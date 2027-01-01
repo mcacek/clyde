@@ -33,7 +33,8 @@ project uses:
 - `dev`, `develop`, `watch`, `worker` and `storybook` become services, also in names
   like `dev:api` or `api:dev`. So do `start`, `serve` and `preview` if there is no dev
   script. Everything else becomes a script, including `build:*` and `test:*`.
-- A service gets a `port` only if its command spells one out, as in `--port 3000`.
+- A service gets a `port` only if its command spells one out, as in `--port 3000`. The
+  dashboard finds the others once they run.
 - Install hooks and `pre`/`post` scripts are left out.
 
 It goes by names, so check the result. An existing `clyde.json` is never changed.
@@ -54,6 +55,10 @@ It goes by names, so check the result. An existing `clyde.json` is never changed
 
 Only `command` is required. `name` defaults to the folder's name. `cwd` is relative to the config file. A service with a
 `port` counts as running once that port accepts connections.
+
+`port` is optional. While a service runs, the dashboard shows the port it really listens
+on, and all of them for the selected service if there are several. That does not work
+for servers in a container, so set `port` for those.
 
 ### Editor support
 
