@@ -5,23 +5,23 @@ import type { EntryDraft, EntryLocation, ProjectEditor } from './config-editor';
 import { Confirm } from './Confirm';
 import { Form, type FormField } from './Form';
 import { LogView } from './LogView';
-import { ProcessList, type Column } from './ProcessList';
+import { ProcessList, useSplitLayout, type Column } from './ProcessList';
 import { scriptStatus, serviceStatus } from './status';
 import type { ServiceController, ServiceState } from './supervisor';
 
 const SERVICE_COLUMNS: Column[] = [
     { title: 'PORT', width: 6, value: formatPort },
-    { title: 'PID', width: 8, value: (s) => (s.startedAt === undefined ? '-' : s.pid ?? '-') },
-    { title: 'UPTIME', width: 8, value: (s, now) => (s.startedAt === undefined ? '-' : formatDuration(now - s.startedAt)) },
+    { title: 'PID', width: 8, aboveLog: true, value: (s) => (s.startedAt === undefined ? '-' : s.pid ?? '-') },
+    { title: 'UPTIME', width: 8, aboveLog: true, value: (s, now) => (s.startedAt === undefined ? '-' : formatDuration(now - s.startedAt)) },
 ];
 const SCRIPT_COLUMNS: Column[] = [
     {
-        title: 'TOOK', width: 8, value: ({ startedAt, lastRun }, now) => {
+        title: 'TOOK', width: 8, aboveLog: true, value: ({ startedAt, lastRun }, now) => {
             if (startedAt !== undefined) return formatDuration(now - startedAt);
             return lastRun ? formatDuration(lastRun.finishedAt - lastRun.startedAt) : '-';
         },
     },
-    { title: 'FINISHED', width: 12, value: ({ lastRun }, now) => (lastRun ? `${formatDuration(now - lastRun.finishedAt)} ago` : '-') },
+    { title: 'FINISHED', width: 12, aboveLog: true, value: ({ lastRun }, now) => (lastRun ? `${formatDuration(now - lastRun.finishedAt)} ago` : '-') },
 ];
 
 export interface DashboardProps {
@@ -53,6 +53,7 @@ export function Dashboard({ services, scripts, editor, settingsProblem, onOpenPr
     const [selected, setSelected] = useState<Partial<Record<Kind, string>>>({});
     const [notice, setNotice] = useState<string | undefined>(undefined);
 
+    const split = useSplitLayout();
     const isScript = kind === 'scripts';
     const controller = isScript ? scripts : services;
     const states = isScript ? scriptStates : serviceStates;
@@ -156,6 +157,7 @@ export function Dashboard({ services, scripts, editor, settingsProblem, onOpenPr
             { label: 'Scripts', active: isScript },
         ],
         states,
+        controller,
         status,
         notice,
         problems: settingsProblem ? [settingsProblem, ...editor.problems] : editor.problems,
@@ -195,12 +197,12 @@ export function Dashboard({ services, scripts, editor, settingsProblem, onOpenPr
                 columns={SCRIPT_COLUMNS}
                 emptyText="No scripts yet. Press n to add one."
                 outdatedText="Settings changed since it started. They apply to the next run."
-                help={['↑/↓ select  enter run and watch  s run/stop  l logs', `${helpEdit}  tab services  q quit`]}
+                help={[`↑/↓ select  enter run${split ? '' : ' and watch'}  s run/stop  l logs`, `${helpEdit}  tab services  q quit`]}
                 entryKeys={{
                     ...entryKeys,
                     enter: (state) => {
                         void controller.start(state.config.name); // does nothing if it is already running
-                        openLogs(state);
+                        if (!split) openLogs(state); // otherwise the log is already next to the list
                     },
                 }}
                 keys={keys}
