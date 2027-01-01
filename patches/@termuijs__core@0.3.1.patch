@@ -1,0 +1,26 @@
+diff --git a/dist/index.cjs b/dist/index.cjs
+index 9c50e1fd5917fc8f91cadad49ead91b6f9444efe..281854ac09dae636ba60a4d078f19adf014571e9 100644
+--- a/dist/index.cjs
++++ b/dist/index.cjs
+@@ -956,7 +956,7 @@ function segmentWidth(segment) {
+     const cps = [...segment].map((c) => c.codePointAt(0));
+     isMultiCpWide = cps.slice(1).some((c) => !isCombining(c));
+   }
+-  if (isWideChar(cp) || isEmoji(cp) || isMultiCpWide) {
++  if (isWideChar(cp) || /^(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u.test(segment) || isMultiCpWide) {
+     return 2;
+   }
+   return 1;
+diff --git a/dist/index.js b/dist/index.js
+index e0b1a99baed3ff2b04c1f8d59187aa36cbc267b7..d825a229d79fca8d9bf563853d9adbd8fda31f14 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -830,7 +830,7 @@ function segmentWidth(segment) {
+     const cps = [...segment].map((c) => c.codePointAt(0));
+     isMultiCpWide = cps.slice(1).some((c) => !isCombining(c));
+   }
+-  if (isWideChar(cp) || isEmoji(cp) || isMultiCpWide) {
++  if (isWideChar(cp) || /^(?:\p{Emoji_Presentation}|\p{Emoji}\uFE0F)/u.test(segment) || isMultiCpWide) {
+     return 2;
+   }
+   return 1;

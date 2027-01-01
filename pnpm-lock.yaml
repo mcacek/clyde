@@ -4,13 +4,16 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+patchedDependencies:
+  '@termuijs/core@0.3.1': afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc
+
 importers:
 
   .:
     dependencies:
       '@termuijs/core':
         specifier: latest
-        version: 0.3.1(@termuijs/engine@0.3.1)
+        version: 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
       '@termuijs/jsx':
         specifier: latest
         version: 0.3.1(@termuijs/engine@0.3.1)
@@ -1262,7 +1265,7 @@ snapshots:
 
   '@standard-schema/spec@1.1.0': {}
 
-  '@termuijs/core@0.3.1(@termuijs/engine@0.3.1)':
+  '@termuijs/core@0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)':
     optionalDependencies:
       '@termuijs/engine': 0.3.1
 
@@ -1310,7 +1313,7 @@ snapshots:
 
   '@termuijs/jsx@0.3.1(@termuijs/engine@0.3.1)':
     dependencies:
-      '@termuijs/core': 0.3.1(@termuijs/engine@0.3.1)
+      '@termuijs/core': 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
       '@termuijs/motion': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/widgets': 0.3.1(@termuijs/engine@0.3.1)
     transitivePeerDependencies:
@@ -1318,13 +1321,13 @@ snapshots:
 
   '@termuijs/motion@0.3.1(@termuijs/engine@0.3.1)':
     dependencies:
-      '@termuijs/core': 0.3.1(@termuijs/engine@0.3.1)
+      '@termuijs/core': 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
     transitivePeerDependencies:
       - '@termuijs/engine'
 
   '@termuijs/quick@0.3.1(@termuijs/engine@0.3.1)':
     dependencies:
-      '@termuijs/core': 0.3.1(@termuijs/engine@0.3.1)
+      '@termuijs/core': 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
       '@termuijs/data': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/jsx': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/store': 0.3.1(@termuijs/engine@0.3.1)
@@ -1343,7 +1346,7 @@ snapshots:
 
   '@termuijs/testing@0.3.1(@termuijs/engine@0.3.1)':
     dependencies:
-      '@termuijs/core': 0.3.1(@termuijs/engine@0.3.1)
+      '@termuijs/core': 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
       '@termuijs/jsx': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/motion': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/widgets': 0.3.1(@termuijs/engine@0.3.1)
@@ -1352,7 +1355,7 @@ snapshots:
 
   '@termuijs/tss@0.3.1(@termuijs/engine@0.3.1)':
     dependencies:
-      '@termuijs/core': 0.3.1(@termuijs/engine@0.3.1)
+      '@termuijs/core': 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
       '@termuijs/jsx': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/widgets': 0.3.1(@termuijs/engine@0.3.1)
     transitivePeerDependencies:
@@ -1361,7 +1364,7 @@ snapshots:
   '@termuijs/ui@0.3.1(@termuijs/engine@0.3.1)':
     dependencies:
       '@standard-schema/spec': 1.1.0
-      '@termuijs/core': 0.3.1(@termuijs/engine@0.3.1)
+      '@termuijs/core': 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
       '@termuijs/jsx': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/motion': 0.3.1(@termuijs/engine@0.3.1)
       '@termuijs/tss': 0.3.1(@termuijs/engine@0.3.1)
@@ -1371,7 +1374,7 @@ snapshots:
 
   '@termuijs/widgets@0.3.1(@termuijs/engine@0.3.1)':
     dependencies:
-      '@termuijs/core': 0.3.1(@termuijs/engine@0.3.1)
+      '@termuijs/core': 0.3.1(patch_hash=afbe7abc6cbdc1c4aa58f7ee78bbaddc8a02a4cfdd9d32fe02387f2a1a6db9bc)(@termuijs/engine@0.3.1)
       '@termuijs/motion': 0.3.1(@termuijs/engine@0.3.1)
     transitivePeerDependencies:
       - '@termuijs/engine'
