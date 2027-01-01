@@ -1,0 +1,24 @@
+{
+    "name": "Example project",
+    "services": {
+        "web": {
+            "command": "bun -e \"Bun.serve({ port: 4100, fetch: () => new Response('ok') }); console.log('listening on 4100')\"",
+            "port": 4100
+        },
+        "worker": {
+            "command": "while true; do echo \"$QUEUE: job done\"; sleep 2; done",
+            "env": { "QUEUE": "emails" }
+        },
+        "broken": {
+            "command": "echo 'missing DATABASE_URL' >&2; exit 1"
+        }
+    },
+    "scripts": {
+        "seed": {
+            "command": "for i in 1 2 3; do echo \"seeding batch $i\"; sleep 1; done; echo done"
+        },
+        "check": {
+            "command": "echo \"2 problems found\"; exit 2"
+        }
+    }
+}

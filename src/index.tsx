@@ -1,28 +1,46 @@
+#!/usr/bin/env bun
 /** @jsxImportSource @termuijs/jsx */
-import { render, useState, useKeymap, ErrorBoundary } from '@termuijs/jsx';
-import { AutoThemeProvider } from '@termuijs/tss';
+import { getCurrentApp, render, unmountAll } from '@termuijs/jsx';
+import { App } from './App';
+import { confirm, parseCommand } from './cli';
+import { createConfig, missingConfig } from './config';
+import { Workspace } from './workspace';
 
-function App() {
-    const [count, setCount] = useState(0);
+const workspace = new Workspace();
 
-    useKeymap([
-        { key: 'q', action: () => process.exit(0), description: 'Quit' },
-        { key: 'c', ctrl: true, action: () => process.exit(0), description: 'Quit' },
-        { key: '+', action: () => setCount(c => c + 1), description: 'Increment' },
-        { key: '-', action: () => setCount(c => Math.max(0, c - 1)), description: 'Decrement' },
-    ]);
-
-    return (
-        <AutoThemeProvider>
-            <ErrorBoundary fallback={(err) => <text color="red">{err.message}</text>}>
-                <box border="single" padding={1}>
-                    <text bold>Welcome to curated-tui!</text>
-                    <text>Edit src/index.tsx to get started.</text>
-                    <text>Count: {count}  (+/- to change, q to quit)</text>
-                </box>
-            </ErrorBoundary>
-        </AutoThemeProvider>
-    );
+/** Open the project the arguments ask for, or none to start in the picker. */
+async function openInitialProject(): Promise<void> {
+    const command = parseCommand(process.argv.slice(2));
+    if (command.type === 'print') {
+        console.log(command.text);
+        process.exit(0);
+    }
+    const path = command.path ?? '.';
+    const missing = missingConfig(path);
+    if (missing && process.stdin.isTTY && process.stdout.isTTY) {
+        if (command.path === undefined && workspace.projects().length > 0) return;
+        if (!(await confirm(`There is no ${missing}. Create it?`))) process.exit(1);
+        createConfig(missing);
+    }
+    workspace.open(path);
 }
 
-render(<App />, { title: 'curated-tui' });
+try {
+    await openInitialProject();
+} catch (err) {
+    console.error((err as Error).message);
+    process.exit(1);
+}
+
+const quit = () => {
+    unmountAll();
+    getCurrentApp()?.exit();
+};
+
+const exitCode = await render(<App workspace={workspace} cwd={process.cwd()} onQuit={quit} />);
+
+// Processes deliberately outlive the UI; the next launch picks them up again.
+workspace.close();
+const running = workspace.projects().filter((p) => p.running > 0).map((p) => `${p.name} (${p.running})`);
+if (running.length > 0) console.log(`Still running: ${running.join(', ')}. Reopen the dashboard to manage them.`);
+process.exit(exitCode);

@@ -6,9 +6,11 @@
     "jsx": "react-jsx",
     "jsxImportSource": "@termuijs/jsx",
     "strict": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
     "esModuleInterop": true,
     "outDir": "dist",
-    "rootDir": "src"
+    "rootDir": "."
   },
   "include": [
     "src",
