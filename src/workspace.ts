@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
-import { ConfigError, createConfig, expandHome, loadProject, missingConfig } from './config';
+import { ConfigError, createConfig, expandHome, loadProject, missingConfig, type ServiceConfig } from './config';
 import { ConfigFileEditor, type ProjectEditor } from './config-editor';
+import { enabledIntegrations } from './integrations';
 import { ProjectRegistry } from './project-registry';
 import { projectStateDir, RunStore, stateBaseDir } from './run-store';
 import { isRunning, Supervisor } from './supervisor';
@@ -63,8 +64,11 @@ export class Workspace implements ProjectSwitcher {
 
         this.close();
         const stateDir = projectStateDir(project.file);
-        const services = new Supervisor(project.services, new RunStore(stateDir));
-        const scripts = new Supervisor(project.scripts, new RunStore(join(stateDir, 'scripts')));
+        const supervise = (entries: ServiceConfig[], dir: string) => (
+            new Supervisor(entries, new RunStore(dir), undefined, enabledIntegrations())
+        );
+        const services = supervise(project.services, stateDir);
+        const scripts = supervise(project.scripts, join(stateDir, 'scripts'));
         const editor = new ConfigFileEditor(project, { services, scripts });
         this.session = { file: project.file, services, scripts, editor };
     }

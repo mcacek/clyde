@@ -96,6 +96,24 @@ can commit its own services and scripts:
 Services and scripts keep running when the dashboard closes, and it picks them up
 again next time. Their logs are in `~/.local/state/clyde`.
 
+## Tool integrations
+
+Tools such as version managers often rely on a shell hook that runs when you `cd`.
+Clyde starts processes without your interactive shell, so it has integrations that do
+the same job for the folder each process runs in:
+
+- **fnm**: uses the Node version from the closest `.node-version` or `.nvmrc`, or from
+  `engines` in package.json if fnm is set up for that (`FNM_RESOLVE_ENGINES=true`).
+  Corepack's `pnpm` and `yarn` come along with it. If the version is not installed, the
+  process does not start and the dashboard says why.
+
+An integration only acts if the tool is installed and the folder uses it. A service's own
+`env` always wins. To turn some off, list them in `CLYDE_DISABLE_INTEGRATIONS`, separated
+by commas.
+
+To add one, implement `Integration` from `src/integrations/integration.ts` and list it in
+`src/integrations/index.ts`.
+
 ## Development
 
 ```
