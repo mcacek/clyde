@@ -5,6 +5,7 @@ import { ConfigFileEditor, type ProjectEditor } from './config-editor';
 import { enabledIntegrations } from './integrations';
 import { ProjectRegistry } from './project-registry';
 import { projectStateDir, RunStore, stateBaseDir } from './run-store';
+import { SettingsStore } from './settings';
 import { isRunning, Supervisor } from './supervisor';
 
 /** The open project. */
@@ -39,6 +40,7 @@ export interface ProjectSwitcher {
 /** The known projects, and the one that is open. */
 export class Workspace implements ProjectSwitcher {
     session: Session | undefined;
+    readonly settings = new SettingsStore();
     private readonly registry = new ProjectRegistry(join(stateBaseDir(), 'projects.json'));
 
     get currentFile(): string | undefined {
@@ -65,7 +67,7 @@ export class Workspace implements ProjectSwitcher {
         this.close();
         const stateDir = projectStateDir(project.file);
         const supervise = (entries: ServiceConfig[], dir: string) => (
-            new Supervisor(entries, new RunStore(dir), undefined, enabledIntegrations())
+            new Supervisor(entries, new RunStore(dir), undefined, () => enabledIntegrations(this.settings.read().settings))
         );
         const services = supervise(project.services, stateDir);
         const scripts = supervise(project.scripts, join(stateDir, 'scripts'));

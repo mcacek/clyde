@@ -29,7 +29,7 @@ export interface ProcessListProps {
     emptyText: string;
     outdatedText: string;
     notice?: string;
-    /** Includes that could not be loaded. */
+    /** Settings or includes that could not be loaded. */
     problems: readonly string[];
     help: [string, string];
     initialIndex: number;
@@ -56,7 +56,7 @@ export function ProcessList(props: ProcessListProps) {
     ]);
 
     const problems = props.problems.length > MAX_PROBLEMS
-        ? [...props.problems.slice(0, MAX_PROBLEMS - 1), `${props.problems.length - MAX_PROBLEMS + 1} more includes failed`]
+        ? [...props.problems.slice(0, MAX_PROBLEMS - 1), `${props.problems.length - MAX_PROBLEMS + 1} more problems`]
         : props.problems;
 
     // Keep the selection visible when the list is taller than the terminal.

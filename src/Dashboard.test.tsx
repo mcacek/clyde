@@ -67,7 +67,7 @@ beforeEach(() => {
         stop: stopScript,
         readLog: () => 'script output\n',
     };
-    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} onOpenProjects={onOpenProjects} onQuit={onQuit} />, { width: 80, height: 24 });
+    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />, { width: 80, height: 24 });
 });
 afterEach(() => screen.unmount());
 

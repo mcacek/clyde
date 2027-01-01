@@ -202,7 +202,7 @@ describe('after a relaunch', () => {
 describe('integrations', () => {
     const start = (command: string, environment: Integration['environment']) => {
         services = [{ name: 'svc', command, cwd: dir, env: { GREETING: 'hi' } }];
-        supervisor = new Supervisor(services, store, undefined, [{ name: 'tool', environment }]);
+        supervisor = new Supervisor(services, store, undefined, () => [{ name: 'tool', description: '', environment }]);
         return supervisor.start('svc');
     };
 

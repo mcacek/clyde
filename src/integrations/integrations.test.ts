@@ -20,7 +20,7 @@ beforeEach(() => {
 afterEach(() => rmSync(dir, { recursive: true }));
 
 describe('resolveEnvironment', () => {
-    const integration = (name: string, environment: Integration['environment']): Integration => ({ name, environment });
+    const integration = (name: string, environment: Integration['environment']): Integration => ({ name, description: '', environment });
 
     it('applies integrations in order, skipping those that do not apply', async () => {
         const result = await resolveEnvironment([
@@ -77,6 +77,6 @@ describe('fnm', () => {
 });
 
 it('can be turned off by name', () => {
-    expect(enabledIntegrations({}).map((i) => i.name)).toEqual(['fnm']);
-    expect(enabledIntegrations({ CLYDE_DISABLE_INTEGRATIONS: 'other, fnm' })).toEqual([]);
+    expect(enabledIntegrations({ integrations: {} }).map((i) => i.name)).toEqual(['fnm']);
+    expect(enabledIntegrations({ integrations: { fnm: { enabled: false } } })).toEqual([]);
 });

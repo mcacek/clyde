@@ -19,8 +19,10 @@ export interface LaunchContext {
  * To add one, implement this and list it in `index.ts`.
  */
 export interface Integration {
-    /** Shown in errors, and used to turn the integration off. */
+    /** Shown in errors, and its key in the user's settings. */
     name: string;
+    /** One short line for the settings screen. */
+    description: string;
     /**
      * The variables to set for a process, or undefined when the tool is not
      * installed or the folder does not use it. Runs at every start, so keep it

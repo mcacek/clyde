@@ -108,11 +108,28 @@ the same job for the folder each process runs in:
   process does not start and the dashboard says why.
 
 An integration only acts if the tool is installed and the folder uses it. A service's own
-`env` always wins. To turn some off, list them in `CLYDE_DISABLE_INTEGRATIONS`, separated
-by commas.
+`env` always wins. All are on by default, and can be turned off in the settings.
 
-To add one, implement `Integration` from `src/integrations/integration.ts` and list it in
-`src/integrations/index.ts`.
+To add one, implement `Integration` from `src/integrations/integration.ts`, and list it in
+`src/integrations/index.ts` and `clyde-settings.schema.json`.
+
+## Settings
+
+Press `,` in the dashboard or the project list to change your settings. They apply to all
+your projects and are saved in `~/.config/clyde/settings.json` (or under
+`$XDG_CONFIG_HOME`), which you can also edit by hand:
+
+```json
+{
+    "$schema": "https://raw.githubusercontent.com/mcacek/clyde/main/clyde-settings.schema.json",
+    "integrations": {
+        "fnm": { "enabled": false }
+    }
+}
+```
+
+A change applies from the next start of a service or script. If the file is broken, clyde
+says so, uses the defaults and leaves the file alone.
 
 ## Development
 
