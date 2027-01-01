@@ -1,0 +1,102 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "$id": "https://raw.githubusercontent.com/mcacek/clyde/main/clyde.schema.json",
+    "title": "Clyde config",
+    "description": "Services and scripts for the clyde dashboard. Can be opened as a project, or included by one.",
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+        "$schema": {
+            "description": "The JSON Schema that editors use for completion and validation.",
+            "type": "string"
+        },
+        "name": {
+            "description": "Project name. Also the prefix of this file's entries when another project includes it. Defaults to the folder's name.",
+            "type": "string",
+            "pattern": "\\S"
+        },
+        "include": {
+            "description": "Config files whose services and scripts are added to this project, named prefix/name. An included file cannot have includes of its own.",
+            "type": "array",
+            "items": {
+                "anyOf": [
+                    { "$ref": "#/definitions/includePath" },
+                    {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["path"],
+                        "properties": {
+                            "path": { "$ref": "#/definitions/includePath" },
+                            "as": {
+                                "description": "Prefix for the included entries, instead of the included file's name. Must be unique in the project and cannot contain a /.",
+                                "type": "string",
+                                "pattern": "^[^/]*[^/\\s][^/]*$"
+                            }
+                        }
+                    }
+                ]
+            }
+        },
+        "services": {
+            "description": "Long-running processes, by name.",
+            "type": "object",
+            "additionalProperties": {
+                "description": "A process that keeps running in the foreground.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["command"],
+                "properties": {
+                    "command": {
+                        "description": "Shell command that keeps running in the foreground.",
+                        "type": "string",
+                        "pattern": "\\S"
+                    },
+                    "cwd": { "$ref": "#/definitions/cwd" },
+                    "port": {
+                        "description": "The service counts as running once this port accepts connections.",
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 65535
+                    },
+                    "env": { "$ref": "#/definitions/env" }
+                }
+            }
+        },
+        "scripts": {
+            "description": "Commands that are run on demand and finish, by name.",
+            "type": "object",
+            "additionalProperties": {
+                "description": "A command that is run on demand and finishes.",
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["command"],
+                "properties": {
+                    "command": {
+                        "description": "Shell command. It cannot ask for input.",
+                        "type": "string",
+                        "pattern": "\\S"
+                    },
+                    "cwd": { "$ref": "#/definitions/cwd" },
+                    "env": { "$ref": "#/definitions/env" }
+                }
+            }
+        }
+    },
+    "definitions": {
+        "includePath": {
+            "description": "A folder containing a clyde.json, or a config file. Relative to this file; ~ is the home directory.",
+            "type": "string",
+            "pattern": "\\S"
+        },
+        "cwd": {
+            "description": "Working directory, relative to this file. Defaults to this file's folder.",
+            "type": "string",
+            "pattern": "\\S"
+        },
+        "env": {
+            "description": "Extra environment variables. Values must be strings.",
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+        }
+    }
+}

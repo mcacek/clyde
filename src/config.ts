@@ -3,6 +3,8 @@ import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 
 export const CONFIG_FILENAME = 'clyde.json';
+/** Gives editors completion and validation. Update clyde.schema.json along with the parser below. */
+export const SCHEMA_URL = 'https://raw.githubusercontent.com/mcacek/clyde/main/clyde.schema.json';
 
 /** The config section an entry belongs to. */
 export type Kind = 'services' | 'scripts';
@@ -165,7 +167,7 @@ export function missingConfig(path: string): string | undefined {
 /** Create an empty project named after its folder. Never overwrites a file. */
 export function createConfig(file: string): void {
     const name = basename(resolve(file, '..')) || 'project';
-    writeFileSync(file, `${JSON.stringify({ name, services: {}, scripts: {} }, null, 4)}\n`, { flag: 'wx' });
+    writeFileSync(file, `${JSON.stringify({ $schema: SCHEMA_URL, name, services: {}, scripts: {} }, null, 4)}\n`, { flag: 'wx' });
 }
 
 /**
