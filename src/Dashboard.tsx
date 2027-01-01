@@ -1,6 +1,7 @@
 /** @jsxImportSource @termuijs/jsx */
 import { useEffect, useState } from '@termuijs/jsx';
-import type { EntryDraft, Kind, ProjectEditor } from './config-editor';
+import { shortenHome, type Kind } from './config';
+import type { EntryDraft, EntryLocation, ProjectEditor } from './config-editor';
 import { Confirm } from './Confirm';
 import { Form, type FormField } from './Form';
 import { LogView } from './LogView';
@@ -34,8 +35,8 @@ export interface DashboardProps {
 type View =
     | { type: 'list' }
     | { type: 'logs'; name: string }
-    | { type: 'edit'; original: string | null; draft: EntryDraft }
-    | { type: 'delete'; name: string }
+    | { type: 'edit'; original: string | null; draft: EntryDraft; location: EntryLocation }
+    | { type: 'delete'; name: string; location?: EntryLocation }
     | { type: 'project' };
 
 export function Dashboard({ services, scripts, editor, onOpenProjects, onQuit }: DashboardProps) {
@@ -80,15 +81,16 @@ export function Dashboard({ services, scripts, editor, onOpenProjects, onQuit }:
         }
     }
     if (view.type === 'edit') {
-        const { original, draft } = view;
+        const { original, draft, location } = view;
+        const source = location.included ? ` in ${shortenHome(location.file)}` : '';
         return (
             <Form
-                title={original === null ? `New ${isScript ? 'script' : 'service'}` : `Edit ${original}`}
-                fields={entryFields(kind, draft, editor.baseDir)}
+                title={original === null ? `New ${isScript ? 'script' : 'service'}` : `Edit ${original}${source}`}
+                fields={entryFields(kind, draft, location.baseDir)}
                 onSubmit={(values) => {
-                    const name = values.name![0]!.trim();
-                    editor.save(kind, original, {
-                        name, command: values.command![0]!, cwd: values.cwd![0]!, port: values.port?.[0] ?? '', env: values.env!,
+                    const name = editor.save(kind, original, {
+                        name: values.name![0]!, command: values.command![0]!, cwd: values.cwd![0]!,
+                        port: values.port?.[0] ?? '', env: values.env!,
                     });
                     select(name);
                     showList();
@@ -111,13 +113,19 @@ export function Dashboard({ services, scripts, editor, onOpenProjects, onQuit }:
         );
     }
     if (view.type === 'delete') {
-        const { name } = view;
+        const { name, location } = view;
         const active = states.some((s) => s.config.name === name && s.startedAt !== undefined);
         return (
             <Confirm
                 title={`Delete ${name}?`}
                 lines={[
-                    'This removes it from the config file and deletes its log.',
+                    ...(location?.included
+                        ? [
+                            'This deletes its log and removes it from an included file,',
+                            'for every project using it:',
+                            shortenHome(location.file),
+                        ]
+                        : ['This removes it from the config file and deletes its log.']),
                     ...(active ? ['It is running and will be stopped first.'] : []),
                 ]}
                 onConfirm={() => {
@@ -129,6 +137,14 @@ export function Dashboard({ services, scripts, editor, onOpenProjects, onQuit }:
         );
     }
 
+    /** A process can outlive its entry, and can still be deleted then. */
+    const locateIfDefined = (name: string) => {
+        try {
+            return editor.locate(kind, name);
+        } catch {
+            return undefined;
+        }
+    };
     const shared = {
         id: kind,
         projectName: editor.projectName,
@@ -139,13 +155,14 @@ export function Dashboard({ services, scripts, editor, onOpenProjects, onQuit }:
         states,
         status,
         notice,
+        problems: editor.problems,
         initialIndex: Math.max(0, states.findIndex((s) => s.config.name === selected[kind])),
     };
     const entryKeys = {
         s: toggle,
         l: openLogs,
-        e: openFor((name) => ({ type: 'edit', original: name, draft: editor.load(kind, name) })),
-        d: openFor((name) => ({ type: 'delete', name })),
+        e: openFor((name) => ({ type: 'edit', original: name, draft: editor.load(kind, name), location: editor.locate(kind, name) })),
+        d: openFor((name) => ({ type: 'delete', name, location: locateIfDefined(name) })),
     };
     const switchTab = (current?: ServiceState) => {
         if (current) select(current.config.name);
@@ -153,7 +170,12 @@ export function Dashboard({ services, scripts, editor, onOpenProjects, onQuit }:
         setKind(isScript ? 'services' : 'scripts');
     };
     const keys = [
-        { key: 'n', action: () => open({ type: 'edit', original: null, draft: { name: '', command: '', cwd: '', port: '', env: [] } }) },
+        {
+            key: 'n', action: () => open({
+                type: 'edit', original: null, location: editor.locate(kind, null),
+                draft: { name: '', command: '', cwd: '', port: '', env: [] },
+            }),
+        },
         { key: 'p', action: () => open({ type: 'project' }) },
         { key: 'o', action: onOpenProjects },
         { key: 'q', action: onQuit },
