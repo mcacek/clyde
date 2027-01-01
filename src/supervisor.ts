@@ -1,0 +1,247 @@
+import { spawn } from 'node:child_process';
+import { closeSync } from 'node:fs';
+import { connect } from 'node:net';
+import { setTimeout as sleep } from 'node:timers/promises';
+import type { ServiceConfig } from './config';
+import { toLines } from './log-text';
+import { isFromPreviousBoot, isGroupAlive, processIdentity, signalGroup } from './process';
+import type { RunRecord, RunStore } from './run-store';
+
+export type ServiceStatus = 'stopped' | 'starting' | 'running' | 'stopping' | 'crashed';
+
+export interface ServiceState {
+    config: ServiceConfig;
+    status: ServiceStatus;
+    pid?: number;
+    startedAt?: number;
+    /** Why the service crashed. */
+    error?: string;
+    /** Most recent non-empty line the service printed. */
+    lastOutput?: string;
+}
+
+/** What the dashboard needs; lets tests supply fixed states. */
+export interface ServiceController {
+    getStates(): readonly ServiceState[];
+    subscribe(listener: () => void): () => void;
+    start(name: string): Promise<void>;
+    stop(name: string): Promise<void>;
+    /** Recent raw output, up to the last 256 KB. */
+    readLog(name: string): string;
+}
+
+const LOG_VIEW_BYTES = 256 * 1024;
+const REFRESH_MS = 500;
+const PORT_POLL_MS = 250;
+const GROUP_POLL_MS = 100;
+
+// Records the exit code on disk, so it is known even if no UI was open at the time.
+const WRAPPER = '/bin/sh -c "$1"; code=$?; echo "$code" > "$2.tmp" && mv "$2.tmp" "$2"; exit "$code"';
+
+/**
+ * Runs a project's services and tracks their status.
+ *
+ * Services are independent of this process: each leads its own process group,
+ * logs to a file, and has a record in the RunStore. A new Supervisor adopts
+ * whatever an earlier one left running, however that one ended. Both kinds are
+ * watched the same way, through the pid and the files, never the child handle.
+ */
+export class Supervisor implements ServiceController {
+    private readonly states: Map<string, ServiceState>;
+    private readonly listeners = new Set<() => void>();
+    private readonly timer: ReturnType<typeof setInterval>;
+
+    constructor(services: ServiceConfig[], private readonly store: RunStore, private readonly killAfterMs = 5000) {
+        this.states = new Map(services.map((config) => [config.name, { config, status: 'stopped' }]));
+        for (const record of store.list()) this.hydrate(record);
+        this.timer = setInterval(() => this.refresh(), REFRESH_MS);
+    }
+
+    /** Stop watching. Services keep running. */
+    dispose(): void {
+        clearInterval(this.timer);
+        this.listeners.clear();
+    }
+
+    getStates(): readonly ServiceState[] {
+        return [...this.states.values()];
+    }
+
+    subscribe(listener: () => void): () => void {
+        this.listeners.add(listener);
+        return () => void this.listeners.delete(listener);
+    }
+
+    async start(name: string): Promise<void> {
+        const { config, status } = this.state(name);
+        if (status !== 'stopped' && status !== 'crashed') return;
+
+        // Another UI may have started it since we last looked.
+        const existing = this.store.read(name);
+        if (existing && isRunning(existing)) return this.adopt(existing);
+
+        this.update(name, {
+            status: 'starting', pid: undefined, startedAt: undefined, error: undefined, lastOutput: undefined,
+        });
+
+        // Otherwise the readiness check would mistake the other process for this service.
+        if (config.port !== undefined && (await isPortOpen(config.port))) {
+            if (this.state(name).status === 'starting') {
+                this.update(name, { status: 'crashed', error: `port ${config.port} is already in use` });
+            }
+            return;
+        }
+        if (this.state(name).status !== 'starting') return; // stopped during the port check
+
+        this.store.clear(name);
+        const log = this.store.openLog(name);
+        const child = spawn('/bin/sh', ['-c', WRAPPER, 'sh', config.command, this.store.path(name, 'exit')], {
+            cwd: config.cwd,
+            env: { ...process.env, ...config.env },
+            detached: true,
+            stdio: ['ignore', log, log],
+        });
+        closeSync(log);
+        child.on('error', (err) => {
+            if (child.pid === undefined) this.update(name, { status: 'crashed', error: err.message });
+        });
+        if (child.pid === undefined) return;
+
+        const record: RunRecord = {
+            config, pid: child.pid, identity: processIdentity(child.pid) ?? '', startedAt: Date.now(),
+        };
+        this.store.write(record);
+        child.on('exit', () => this.refresh()); // notice sooner than the next poll
+        child.unref();
+        await this.adopt(record);
+    }
+
+    /** Resolves once the whole process group is gone. */
+    async stop(name: string): Promise<void> {
+        const { status, pid } = this.state(name);
+        if (status !== 'starting' && status !== 'running') return;
+        const record = this.store.read(name);
+        if (pid === undefined || record?.pid !== pid || !isRunning(record)) {
+            // Not launched yet, or already gone: there is nothing safe to signal.
+            if (pid === undefined) this.update(name, { status: 'stopped' });
+            else this.refresh();
+            return;
+        }
+
+        this.update(name, { status: 'stopping' });
+        this.store.write({ ...record, stopping: true });
+        signalGroup(pid, 'SIGTERM');
+        const deadline = Date.now() + this.killAfterMs;
+        while (await isGroupAlive(pid)) {
+            if (Date.now() >= deadline) {
+                signalGroup(pid, 'SIGKILL');
+                break;
+            }
+            await sleep(GROUP_POLL_MS);
+        }
+        this.store.clear(name);
+        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined });
+    }
+
+    readLog(name: string): string {
+        return this.store.logTail(name, LOG_VIEW_BYTES);
+    }
+
+    /** Restore one service from the record an earlier Supervisor left. */
+    private hydrate(record: RunRecord): void {
+        const { name } = record.config;
+        const running = isRunning(record);
+        if (!this.states.has(name)) {
+            // Removed from the config since: still list it while it runs, so it can be stopped.
+            if (!running) return this.store.clear(name);
+            this.states.set(name, { config: record.config, status: 'stopped' });
+        }
+        if (!running) return this.settle(name, record);
+        void this.adopt(record);
+        if (record.stopping) void this.stop(name); // finish an interrupted stop
+    }
+
+    /** Track a live process. Resolves once it is ready or no longer starting. */
+    private async adopt({ config, pid, startedAt }: RunRecord): Promise<void> {
+        const { name, port } = config;
+        this.update(name, {
+            status: port === undefined ? 'running' : 'starting',
+            pid, startedAt, error: undefined, lastOutput: this.lastOutput(name),
+        });
+        if (port === undefined) return;
+
+        const isStarting = () => this.state(name).pid === pid && this.state(name).status === 'starting';
+        while (!(await isPortOpen(port))) {
+            await sleep(PORT_POLL_MS);
+            if (!isStarting()) return;
+        }
+        if (isStarting()) this.update(name, { status: 'running' });
+    }
+
+    private refresh(): void {
+        for (const { config: { name }, status, pid, lastOutput } of this.states.values()) {
+            if (pid === undefined || (status !== 'starting' && status !== 'running')) continue;
+
+            const record = this.store.read(name);
+            if (record?.pid !== pid || !isRunning(record)) {
+                if (record?.pid === pid) signalGroup(pid, 'SIGTERM'); // children left behind by a dead leader
+                this.settle(name, record);
+                continue;
+            }
+            const output = this.lastOutput(name);
+            if (output !== lastOutput) this.update(name, { lastOutput: output });
+        }
+    }
+
+    /** Work out how a process that is no longer running ended. */
+    private settle(name: string, record: RunRecord | undefined): void {
+        const code = this.store.exitCode(name);
+        const expected = !record || record.stopping || code === 0
+            || (code === undefined && isFromPreviousBoot(record.identity));
+        this.update(name, {
+            status: expected ? 'stopped' : 'crashed',
+            pid: undefined,
+            startedAt: undefined,
+            error: expected ? undefined : code === undefined ? 'killed unexpectedly' : `exit code ${code}`,
+            lastOutput: this.lastOutput(name),
+        });
+    }
+
+    private lastOutput(name: string): string | undefined {
+        return toLines(this.store.logTail(name)).filter((line) => line.trim()).at(-1)?.trim();
+    }
+
+    private state(name: string): ServiceState {
+        const state = this.states.get(name);
+        if (!state) throw new Error(`Unknown service: ${name}`);
+        return state;
+    }
+
+    private update(name: string, patch: Partial<ServiceState>): void {
+        this.states.set(name, { ...this.state(name), ...patch });
+        for (const listener of this.listeners) listener();
+    }
+}
+
+function isRunning({ pid, identity }: RunRecord): boolean {
+    return processIdentity(pid) === identity;
+}
+
+/** Dev servers bind to IPv4, IPv6 or both, so either counts. */
+async function isPortOpen(port: number): Promise<boolean> {
+    const results = await Promise.all(['127.0.0.1', '::1'].map((host) => canConnect(port, host)));
+    return results.includes(true);
+}
+
+function canConnect(port: number, host: string): Promise<boolean> {
+    return new Promise((resolve) => {
+        const socket = connect({ port, host });
+        const done = (open: boolean) => {
+            socket.destroy();
+            resolve(open);
+        };
+        socket.setTimeout(1000, () => done(false));
+        socket.once('connect', () => done(true));
+        socket.once('error', () => done(false));
+    });
+}

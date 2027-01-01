@@ -1,28 +1,32 @@
 /** @jsxImportSource @termuijs/jsx */
-import { render, useState, useKeymap, ErrorBoundary } from '@termuijs/jsx';
-import { AutoThemeProvider } from '@termuijs/tss';
+import { getCurrentApp, render, unmountAll } from '@termuijs/jsx';
+import { ConfigError, loadProject, type LoadedProject } from './config';
+import { Dashboard } from './Dashboard';
+import { projectStateDir, RunStore } from './run-store';
+import { Supervisor } from './supervisor';
 
-function App() {
-    const [count, setCount] = useState(0);
-
-    useKeymap([
-        { key: 'q', action: () => process.exit(0), description: 'Quit' },
-        { key: 'c', ctrl: true, action: () => process.exit(0), description: 'Quit' },
-        { key: '+', action: () => setCount(c => c + 1), description: 'Increment' },
-        { key: '-', action: () => setCount(c => Math.max(0, c - 1)), description: 'Decrement' },
-    ]);
-
-    return (
-        <AutoThemeProvider>
-            <ErrorBoundary fallback={(err) => <text color="red">{err.message}</text>}>
-                <box border="single" padding={1}>
-                    <text bold>Welcome to curated-tui!</text>
-                    <text>Edit src/index.tsx to get started.</text>
-                    <text>Count: {count}  (+/- to change, q to quit)</text>
-                </box>
-            </ErrorBoundary>
-        </AutoThemeProvider>
-    );
+function loadOrExit(path: string): LoadedProject {
+    try {
+        return loadProject(path);
+    } catch (err) {
+        if (!(err instanceof ConfigError)) throw err;
+        console.error(err.message);
+        process.exit(1);
+    }
 }
 
-render(<App />, { title: 'curated-tui' });
+const project = loadOrExit(process.argv[2] ?? '.');
+const supervisor = new Supervisor(project.services, new RunStore(projectStateDir(project.file)));
+
+const quit = () => {
+    unmountAll();
+    getCurrentApp()?.exit();
+};
+
+const exitCode = await render(<Dashboard projectName={project.name} services={supervisor} onQuit={quit} />);
+
+// Services deliberately outlive the UI; the next launch picks them up again.
+supervisor.dispose();
+const running = supervisor.getStates().filter((s) => s.pid !== undefined).map((s) => s.config.name);
+if (running.length > 0) console.log(`Still running: ${running.join(', ')}. Reopen the dashboard to manage them.`);
+process.exit(exitCode);
