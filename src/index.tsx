@@ -4,6 +4,7 @@ import { getCurrentApp, render, unmountAll } from '@termuijs/jsx';
 import { App } from './App';
 import { confirm, parseCommand } from './cli';
 import { createConfig, missingConfig } from './config';
+import { initConfig } from './init';
 import { Workspace } from './workspace';
 
 const workspace = new Workspace();
@@ -13,6 +14,10 @@ async function openInitialProject(): Promise<void> {
     const command = parseCommand(process.argv.slice(2));
     if (command.type === 'print') {
         console.log(command.text);
+        process.exit(0);
+    }
+    if (command.type === 'init') {
+        console.log(initConfig(command.path, command.detect));
         process.exit(0);
     }
     const path = command.path ?? '.';

@@ -20,6 +20,24 @@ place and run `pnpm install` and `pnpm build` after pulling or changing the sour
 
 To uninstall, run `pnpm remove -g clyde`.
 
+## Creating a config
+
+```
+clyde init [folder]            # an empty clyde.json
+clyde init [folder] --detect   # with services and scripts from package.json
+```
+
+`--detect` adds each package.json script by name, run with the package manager the
+project uses:
+
+- `dev`, `develop`, `watch`, `worker` and `storybook` become services, also in names
+  like `dev:api` or `api:dev`. So do `start`, `serve` and `preview` if there is no dev
+  script. Everything else becomes a script, including `build:*` and `test:*`.
+- A service gets a `port` only if its command spells one out, as in `--port 3000`.
+- Install hooks and `pre`/`post` scripts are left out.
+
+It goes by names, so check the result. An existing `clyde.json` is never changed.
+
 ## Config
 
 ```json

@@ -164,10 +164,24 @@ export function missingConfig(path: string): string | undefined {
     return existsSync(file) ? undefined : file;
 }
 
-/** Create an empty project named after its folder. Never overwrites a file. */
-export function createConfig(file: string): void {
-    const name = basename(resolve(file, '..')) || 'project';
-    writeFileSync(file, `${JSON.stringify({ $schema: SCHEMA_URL, name, services: {}, scripts: {} }, null, 4)}\n`, { flag: 'wx' });
+/** An entry as written in a config file. */
+export interface ConfigEntry {
+    command: string;
+    port?: number;
+}
+
+/** What to put in a new config. */
+export interface NewConfig {
+    /** Defaults to the folder's name. */
+    name?: string;
+    services?: Record<string, ConfigEntry>;
+    scripts?: Record<string, ConfigEntry>;
+}
+
+/** Create a config file, empty by default. Never overwrites a file. */
+export function createConfig(file: string, { name, services = {}, scripts = {} }: NewConfig = {}): void {
+    const json = { $schema: SCHEMA_URL, name: name ?? (basename(resolve(file, '..')) || 'project'), services, scripts };
+    writeFileSync(file, `${JSON.stringify(json, null, 4)}\n`, { flag: 'wx' });
 }
 
 /**
