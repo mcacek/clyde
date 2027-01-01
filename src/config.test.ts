@@ -35,29 +35,29 @@ describe('parseProject', () => {
 
 describe('loadProject', () => {
     let dir: string;
-    beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'curated-')); });
+    beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'clyde-')); });
     afterEach(() => rmSync(dir, { recursive: true }));
 
     it('accepts a directory or a file path', () => {
-        const file = join(dir, 'curated.json');
+        const file = join(dir, 'clyde.json');
         writeFileSync(file, JSON.stringify({ name: 'p', services: { a: { command: 'x' } } }));
         expect(loadProject(dir)).toEqual(loadProject(file));
         expect(loadProject(dir).services[0]!.cwd).toBe(dir);
     });
 
     it('names the file in errors', () => {
-        const file = join(dir, 'curated.json');
+        const file = join(dir, 'clyde.json');
         expect(() => loadProject(dir)).toThrow(`Cannot read project config ${file}`);
         writeFileSync(file, '{');
         expect(() => loadProject(dir)).toThrow(`${file} is not valid JSON`);
     });
 
     it('offers a config only for a folder that lacks one', () => {
-        expect(missingConfig(dir)).toBe(join(dir, 'curated.json'));
+        expect(missingConfig(dir)).toBe(join(dir, 'clyde.json'));
         expect(missingConfig(join(dir, 'missing'))).toBeUndefined();
-        writeFileSync(join(dir, 'curated.json'), '{}');
+        writeFileSync(join(dir, 'clyde.json'), '{}');
         expect(missingConfig(dir)).toBeUndefined();
-        expect(missingConfig(join(dir, 'curated.json'))).toBeUndefined();
+        expect(missingConfig(join(dir, 'clyde.json'))).toBeUndefined();
     });
 
     it('creates a config that loads, and never overwrites one', () => {

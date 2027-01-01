@@ -18,7 +18,7 @@ export interface RunRecord {
 }
 
 export function stateBaseDir(): string {
-    return join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'curated-tui');
+    return join(process.env.XDG_STATE_HOME || join(homedir(), '.local', 'state'), 'clyde');
 }
 
 /** Per-project state directory, keyed by the config file's path. */

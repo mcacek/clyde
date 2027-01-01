@@ -27,8 +27,8 @@ const state = (name: string) => supervisor.getStates().find((s) => s.config.name
 const draft = (patch: Partial<EntryDraft>): EntryDraft => ({ name: 'new', command: 'run', cwd: '', port: '', env: [], ...patch });
 
 beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'curated-'));
-    file = join(dir, 'curated.json');
+    dir = mkdtempSync(join(tmpdir(), 'clyde-'));
+    file = join(dir, 'clyde.json');
     writeFileSync(file, JSON.stringify(original, null, 2), { mode: 0o600 });
     const project = loadProject(file);
     supervisor = new Supervisor(project.services, new RunStore(join(dir, 'state')));

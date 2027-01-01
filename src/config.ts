@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 
-export const CONFIG_FILENAME = 'curated.json';
+export const CONFIG_FILENAME = 'clyde.json';
 
 /** Something the project runs: a long-lived service, or a script that is expected to finish. */
 export interface ServiceConfig {
@@ -29,7 +29,7 @@ export interface LoadedProject extends ProjectConfig {
 
 export class ConfigError extends Error {}
 
-/** Load a project from a config file, or from a directory containing `curated.json`. */
+/** Load a project from a config file, or from a directory containing `clyde.json`. */
 export function loadProject(path: string): LoadedProject {
     let file = resolve(path);
     let raw: string;

@@ -3,7 +3,7 @@ import { parseArgs } from 'node:util';
 import { version } from '../package.json';
 import { CONFIG_FILENAME } from './config';
 
-const HELP = `Usage: curated [path]
+const HELP = `Usage: clyde [path]
 
 Opens the dashboard for a project. The path is a config file, or a folder
 containing ${CONFIG_FILENAME}. Without a path it opens the current folder's project,
@@ -24,7 +24,7 @@ export function parseCommand(args: string[]): Command {
     });
     if (values.help) return { type: 'print', text: HELP };
     if (values.version) return { type: 'print', text: version };
-    if (positionals.length > 1) throw new Error(`Expected one path, got ${positionals.length}. See curated --help`);
+    if (positionals.length > 1) throw new Error(`Expected one path, got ${positionals.length}. See clyde --help`);
     return { type: 'open', path: positionals[0] };
 }
 

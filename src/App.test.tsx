@@ -15,12 +15,12 @@ const line = (text: string) => screen.lastFrame().find((row) => row.includes(tex
 const show = () => { screen = render(<App workspace={workspace} cwd={dir} onQuit={() => {}} />, { width: 100, height: 20 }); };
 
 beforeEach(() => {
-    dir = realpathSync(mkdtempSync(join(tmpdir(), 'curated-')));
+    dir = realpathSync(mkdtempSync(join(tmpdir(), 'clyde-')));
     vi.stubEnv('XDG_STATE_HOME', join(dir, 'state'));
     workspace = new Workspace();
     for (const name of ['alpha', 'beta']) {
         mkdirSync(join(dir, name));
-        writeFileSync(join(dir, name, 'curated.json'), JSON.stringify({ name, services: { [`${name}-svc`]: { command: 'x' } } }));
+        writeFileSync(join(dir, name, 'clyde.json'), JSON.stringify({ name, services: { [`${name}-svc`]: { command: 'x' } } }));
         workspace.open(join(dir, name));
     }
 });
@@ -56,7 +56,7 @@ it('starts in the picker without an open project', () => {
 });
 
 it('shows why a project cannot be opened, and removes it from the list', () => {
-    rmSync(join(dir, 'alpha', 'curated.json'));
+    rmSync(join(dir, 'alpha', 'clyde.json'));
     show();
     screen.pressKeys(['o', 'down', 'enter']);
     expect(line('Projects')).toBeTruthy();
