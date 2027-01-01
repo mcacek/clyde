@@ -18,6 +18,7 @@ const names = () => workspace.projects().map((p) => p.name);
 beforeEach(() => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), 'clyde-')));
     vi.stubEnv('XDG_STATE_HOME', join(dir, 'state'));
+    vi.stubEnv('XDG_CONFIG_HOME', join(dir, 'config'));
     workspace = new Workspace();
 });
 afterEach(() => {

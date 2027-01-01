@@ -66,7 +66,8 @@ export class Supervisor implements ServiceController {
         services: ServiceConfig[],
         private readonly store: RunStore,
         private readonly killAfterMs = 5000,
-        private readonly integrations: readonly Integration[] = [],
+        /** Asked at every start, so a change of settings applies to the next one. */
+        private readonly integrations: () => readonly Integration[] = () => [],
     ) {
         this.states = new Map(services.map((config) => [config.name, { config, status: 'stopped' }]));
         for (const record of store.list()) this.hydrate(record);
@@ -122,7 +123,7 @@ export class Supervisor implements ServiceController {
 
         let env: Env;
         try {
-            env = await resolveEnvironment(this.integrations, { cwd: config.cwd, env: process.env });
+            env = await resolveEnvironment(this.integrations(), { cwd: config.cwd, env: process.env });
         } catch (err) {
             if (isCurrent()) this.update(name, { status: 'crashed', error: (err as Error).message });
             return;

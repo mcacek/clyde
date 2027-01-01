@@ -16,10 +16,11 @@ export interface ProjectPickerProps {
     onOpen: () => void;
     /** Return to the open project. Absent when there is none. */
     onCancel?: () => void;
+    onOpenSettings: () => void;
     onQuit: () => void;
 }
 
-export function ProjectPicker({ switcher, cwd, onOpen, onCancel, onQuit }: ProjectPickerProps) {
+export function ProjectPicker({ switcher, cwd, onOpen, onCancel, onOpenSettings, onQuit }: ProjectPickerProps) {
     const [adding, setAdding] = useState(false);
     if (adding) {
         return (
@@ -34,14 +35,23 @@ export function ProjectPicker({ switcher, cwd, onOpen, onCancel, onQuit }: Proje
             />
         );
     }
-    return <ProjectTable switcher={switcher} onOpen={onOpen} onCancel={onCancel} onQuit={onQuit} onAdd={() => setAdding(true)} />;
+    return (
+        <ProjectTable
+            switcher={switcher}
+            onOpen={onOpen}
+            onCancel={onCancel}
+            onOpenSettings={onOpenSettings}
+            onQuit={onQuit}
+            onAdd={() => setAdding(true)}
+        />
+    );
 }
 
 interface ProjectTableProps extends Omit<ProjectPickerProps, 'cwd'> {
     onAdd: () => void;
 }
 
-function ProjectTable({ switcher, onOpen, onCancel, onQuit, onAdd }: ProjectTableProps) {
+function ProjectTable({ switcher, onOpen, onCancel, onOpenSettings, onQuit, onAdd }: ProjectTableProps) {
     const [projects, setProjects] = useState(() => switcher.projects());
     const [notice, setNotice] = useState<string | undefined>(undefined);
     useInterval(() => setProjects(switcher.projects()), 1000);
@@ -79,6 +89,7 @@ function ProjectTable({ switcher, onOpen, onCancel, onQuit, onAdd }: ProjectTabl
             }),
         },
         { key: 'escape', action: () => onCancel?.() },
+        { key: ',', action: onOpenSettings },
         { key: 'q', action: onQuit },
     ]);
 
@@ -113,7 +124,7 @@ function ProjectTable({ switcher, onOpen, onCancel, onQuit, onAdd }: ProjectTabl
             </box>
             <text color="red">{notice ?? current?.error ?? ' '}</text>
             <text color="brightBlack">
-                {`↑/↓ select  enter open  n add  d remove from list  ${onCancel ? 'esc back  ' : ''}q quit`}
+                {`↑/↓ select  enter open  n add  d remove  , settings  ${onCancel ? 'esc back  ' : ''}q quit`}
             </text>
         </box>
     );

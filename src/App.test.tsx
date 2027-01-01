@@ -1,5 +1,5 @@
 /** @jsxImportSource @termuijs/jsx */
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { render, type TestInstance } from '@termuijs/testing';
@@ -17,6 +17,7 @@ const show = () => { screen = render(<App workspace={workspace} cwd={dir} onQuit
 beforeEach(() => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), 'clyde-')));
     vi.stubEnv('XDG_STATE_HOME', join(dir, 'state'));
+    vi.stubEnv('XDG_CONFIG_HOME', join(dir, 'config'));
     workspace = new Workspace();
     for (const name of ['alpha', 'beta']) {
         mkdirSync(join(dir, name));
@@ -93,4 +94,33 @@ it('shows a broken include, and picks up the fix when the project is reopened', 
     screen.pressKeys(['o', 'enter']);
     expect(line('gamma/dev')).toBeTruthy();
     expect(line('! ../gamma')).toBe('');
+});
+
+it('changes settings from the dashboard and the picker', () => {
+    const saved = () => JSON.parse(readFileSync(join(dir, 'config', 'clyde', 'settings.json'), 'utf8')).integrations;
+    show();
+    screen.fireKey(',');
+    expect(line('fnm ')).toMatch(/› +on +fnm/);
+    screen.fireKey('enter');
+    expect(line('fnm ')).toMatch(/› +off +fnm/);
+    expect(saved()).toEqual({ fnm: { enabled: false } });
+    screen.fireKey('escape');
+    expect(line('beta-svc')).toBeTruthy();
+
+    screen.pressKeys(['o', ',']);
+    expect(line('fnm ')).toMatch(/off/);
+    screen.fireKey('space');
+    expect(saved()).toEqual({ fnm: { enabled: true } });
+    screen.fireKey('escape');
+    expect(line('○ alpha')).toBeTruthy();
+});
+
+it('reports broken settings without overwriting them', () => {
+    mkdirSync(join(dir, 'config', 'clyde'), { recursive: true });
+    writeFileSync(join(dir, 'config', 'clyde', 'settings.json'), '{');
+    show();
+    expect(line('! Using default settings')).toContain('settings.json');
+    screen.pressKeys([',', 'enter']);
+    expect(line('settings.json: ')).toBeTruthy();
+    expect(readFileSync(join(dir, 'config', 'clyde', 'settings.json'), 'utf8')).toBe('{');
 });
