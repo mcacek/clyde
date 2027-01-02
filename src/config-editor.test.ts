@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { loadProject } from './config';
 import { ConfigFileEditor, type EntryDraft } from './config-editor';
+import { processIdentity } from './process';
 import { RunStore } from './run-store';
 import { Supervisor } from './supervisor';
 
@@ -115,7 +116,7 @@ it('stops a running service before deleting it', async () => {
     const pid = state('api').pid!;
     await editor.remove('services', 'api');
     expect(names()).toEqual(['web']);
-    expect(() => process.kill(pid, 0)).toThrow('ESRCH');
+    expect(processIdentity(pid)).toBeUndefined();
 });
 
 it('explains a missing directory', async () => {

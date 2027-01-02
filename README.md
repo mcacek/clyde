@@ -219,3 +219,5 @@ pnpm typecheck
 - **commit**: fixes and formats the staged files, and checks that the message follows
   [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add a thing`
 - **push**: checks linting, formatting and types, and runs the tests
+
+GitHub runs the same checks on every pull request, with the tests on Linux and macOS.

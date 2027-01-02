@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceConfig } from './config';
 import type { Integration } from './plugin';
+import { processIdentity } from './process';
 import { RunStore } from './run-store';
 import { Supervisor, type ServiceState } from './supervisor';
 
@@ -27,13 +28,9 @@ function relaunch(config = services) {
 const state = (): ServiceState => supervisor.getStates()[0]!;
 const until = (fn: () => void) => vi.waitFor(fn, { timeout: 4000, interval: 20 });
 
+/** Signal 0 would also reach a zombie, which a process is until its parent notices the exit. */
 function isAlive(pid: number): boolean {
-    try {
-        process.kill(pid, 0);
-        return true;
-    } catch {
-        return false;
-    }
+    return processIdentity(pid) !== undefined;
 }
 
 async function listen(): Promise<number> {
