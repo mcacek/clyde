@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import Ajv from 'ajv';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import schema from '../clyde-settings.schema.json';
-import { INTEGRATIONS } from './integrations';
+import { BUILTIN_PLUGINS, integrationsOf } from './plugins';
 import { SETTINGS_SCHEMA_URL, settingsFile, SettingsStore } from './settings';
 
 const matchesSchema = new Ajv({ strict: false }).compile(schema);
@@ -70,8 +70,10 @@ it.each([
     expect(readFileSync(file, 'utf8')).toBe(text);
 });
 
-it('has a schema that knows every integration', () => {
-    expect(Object.keys(schema.properties.integrations.properties)).toEqual(INTEGRATIONS.map((i) => i.name));
+it('has a schema that suggests the built-in integrations and allows others', () => {
+    expect(Object.keys(schema.properties.integrations.properties)).toEqual(integrationsOf(BUILTIN_PLUGINS).map((i) => i.name));
     expect(schema.$id).toBe(SETTINGS_SCHEMA_URL);
     expect(matchesSchema({ integrations: { fnm: { enabled: 'no' } } })).toBe(false);
+    expect(matchesSchema({ integrations: { venv: { enabled: false } } })).toBe(true);
+    expect(matchesSchema({ integrations: { venv: { enabled: 'no' } } })).toBe(false);
 });

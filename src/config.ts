@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
+import type { Detected } from './plugin';
 
 export const CONFIG_FILENAME = 'clyde.json';
 /** Gives editors completion and validation. Update clyde.schema.json along with the parser below. */
@@ -164,22 +165,8 @@ export function missingConfig(path: string): string | undefined {
     return existsSync(file) ? undefined : file;
 }
 
-/** An entry as written in a config file. */
-export interface ConfigEntry {
-    command: string;
-    port?: number;
-}
-
-/** What to put in a new config. */
-export interface NewConfig {
-    /** Defaults to the folder's name. */
-    name?: string;
-    services?: Record<string, ConfigEntry>;
-    scripts?: Record<string, ConfigEntry>;
-}
-
 /** Create a config file, empty by default. Never overwrites a file. */
-export function createConfig(file: string, { name, services = {}, scripts = {} }: NewConfig = {}): void {
+export function createConfig(file: string, { name, services = {}, scripts = {} }: Detected = {}): void {
     const json = { $schema: SCHEMA_URL, name: name ?? (basename(resolve(file, '..')) || 'project'), services, scripts };
     writeFileSync(file, `${JSON.stringify(json, null, 4)}\n`, { flag: 'wx' });
 }

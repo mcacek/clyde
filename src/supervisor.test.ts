@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ServiceConfig } from './config';
-import type { Integration } from './integrations/integration';
+import type { Integration } from './plugin';
 import { RunStore } from './run-store';
 import { Supervisor, type ServiceState } from './supervisor';
 

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { findUp, runTool, type Integration } from './integration';
+import { findUp, runTool, type Integration } from 'clyde/plugin';
 
 /**
  * Runs processes with the Node version their folder asks for. This covers

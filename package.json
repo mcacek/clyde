@@ -6,6 +6,9 @@
   "bin": {
     "clyde": "dist/index.js"
   },
+  "exports": {
+    "./plugin": "./src/plugin.ts"
+  },
   "files": [
     "dist"
   ],

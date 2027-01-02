@@ -2,10 +2,9 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { enabledIntegrations } from '.';
+import type { Env } from 'clyde/plugin';
 import { fnm } from './fnm';
 import { nvm } from './nvm';
-import { resolveEnvironment, type Env, type Integration } from './integration';
 
 let dir: string;
 let cwd: string;
@@ -19,34 +18,6 @@ beforeEach(() => {
     env = { PATH: `${join(dir, 'bin')}:/usr/bin:/bin` };
 });
 afterEach(() => rmSync(dir, { recursive: true }));
-
-describe('resolveEnvironment', () => {
-    const integration = (name: string, environment: Integration['environment']): Integration => ({ name, description: '', environment });
-
-    it('applies integrations in order, skipping those that do not apply', async () => {
-        const result = await resolveEnvironment([
-            integration('a', async () => ({ A: '1', B: '1' })),
-            integration('none', async () => undefined),
-            integration('b', async (context) => ({ B: `${context.env.B}2` })),
-        ], { cwd, env });
-        expect(result).toEqual({ ...env, A: '1', B: '12' });
-        expect(env).not.toHaveProperty('A');
-    });
-
-    it('uses only the first of those that provide the same thing', async () => {
-        const node = (name: string, result: Env | undefined) => ({ ...integration(name, async () => result), provides: 'node' });
-        const unused = { ...integration('unused', async () => { throw new Error('should not run'); }), provides: 'node' };
-        const result = await resolveEnvironment([
-            node('not here', undefined), node('first', { NODE: 'first' }), unused, integration('other', async () => ({ A: '1' })),
-        ], { cwd, env });
-        expect(result).toEqual({ ...env, NODE: 'first', A: '1' });
-    });
-
-    it('names the integration that failed', async () => {
-        const broken = integration('broken', async () => { throw new Error('oops'); });
-        await expect(resolveEnvironment([broken], { cwd, env })).rejects.toThrow('broken: oops');
-    });
-});
 
 describe('fnm', () => {
     /** Stands in for fnm: prepends a folder to PATH and runs what follows `--`. */
@@ -123,9 +94,4 @@ describe('nvm', () => {
         pin();
         await expect(nvm.environment({ cwd, env })).rejects.toThrow(/^N\/A: version "v20" is not yet installed\. Run nvm install$/);
     });
-});
-
-it('can be turned off by name', () => {
-    expect(enabledIntegrations({ integrations: {} }).map((i) => i.name)).toEqual(['fnm', 'nvm']);
-    expect(enabledIntegrations({ integrations: { fnm: { enabled: false } } }).map((i) => i.name)).toEqual(['nvm']);
 });

@@ -3,6 +3,55 @@ import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
 
+/**
+ * The interface for plugins, which they import as `clyde/plugin`. Everything a
+ * plugin may rely on is in this file, so changes here can break plugins.
+ */
+export interface Plugin {
+    /** Short and unique, such as the technology it is for. */
+    name: string;
+    /** The version of this interface that it was written for. */
+    apiVersion: 1;
+    /**
+     * Find services and scripts for the config of a folder, for `clyde init --detect`.
+     * Return undefined if the folder does not use this technology. Throw if it does
+     * but cannot be read, so that no incomplete config is created.
+     */
+    detect?(context: DetectContext): Detected | undefined | Promise<Detected | undefined>;
+    integrations?: readonly Integration[];
+}
+
+/** Gives a plugin its types. */
+export function definePlugin(plugin: Plugin): Plugin {
+    return plugin;
+}
+
+export interface DetectContext {
+    /** The folder that gets a config. */
+    dir: string;
+}
+
+/** What to put in a new config. */
+export interface Detected {
+    /** The project's name. Defaults to the folder's name. */
+    name?: string;
+    services?: Record<string, DetectedService>;
+    scripts?: Record<string, DetectedScript>;
+}
+
+/** An entry as written in a config file. */
+export interface DetectedScript {
+    command: string;
+    /** Relative to the folder. */
+    cwd?: string;
+    env?: Record<string, string>;
+}
+
+export interface DetectedService extends DetectedScript {
+    /** Only when certain: clyde waits for this port before it counts the service as running. */
+    port?: number;
+}
+
 export type Env = Record<string, string | undefined>;
 
 export interface LaunchContext {
@@ -16,8 +65,6 @@ export interface LaunchContext {
  * Support for a tool that normally works through a shell hook, such as a version
  * manager that switches on `cd`. Processes are not started from an interactive
  * shell, so without an integration they get whatever clyde was launched with.
- *
- * To add one, implement this and list it in `index.ts`.
  */
 export interface Integration {
     /** Shown in errors, and its key in the user's settings. */
@@ -33,25 +80,6 @@ export interface Integration {
      * launch, which is better than running with the wrong environment.
      */
     environment(context: LaunchContext): Promise<Env | undefined>;
-}
-
-/** Apply the integrations in order; each one sees the changes of those before it. */
-export async function resolveEnvironment(integrations: readonly Integration[], context: LaunchContext): Promise<Env> {
-    let { env } = context;
-    const provided = new Set<string>();
-    for (const integration of integrations) {
-        const { provides } = integration;
-        if (provides !== undefined && provided.has(provides)) continue;
-        try {
-            const changes = await integration.environment({ ...context, env });
-            if (!changes) continue;
-            env = { ...env, ...changes };
-            if (provides !== undefined) provided.add(provides);
-        } catch (err) {
-            throw new Error(`${integration.name}: ${(err as Error).message}`);
-        }
-    }
-    return env;
 }
 
 const TOOL_TIMEOUT_MS = 10_000;
