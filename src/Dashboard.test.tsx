@@ -7,7 +7,7 @@ const size = vi.hoisted(() => ({ cols: 0, rows: 0 }));
 vi.mock('@termuijs/jsx', async (original) => ({ ...(await original<typeof import('@termuijs/jsx')>()), useTerminalSize: () => size }));
 
 import { Dashboard, formatDuration } from './Dashboard';
-import { fitHints } from './ProcessList';
+import { fitHints } from './hints';
 import type { EntryDraft } from './config-editor';
 import type { ServiceState } from './supervisor';
 
@@ -166,15 +166,15 @@ describe('key hints', () => {
     it('depend on the selected entry', () => {
         expect(line('? all keys')).toContain('s stop  r restart');
         screen.fireKey('down');
-        expect(line('? all keys')).toContain('s start  l log');
+        expect(line('? all keys')).toContain('s start  l log  / search');
         screen.fireKey('tab');
         expect(line('? all keys')).toContain('enter run');
     });
 
     it('leave out what does not fit, but never the way to the others', () => {
-        expect(fitHints(['s stop', 'r restart'], 80)).toBe('s stop  r restart  ? all keys  q quit');
-        expect(fitHints(['s stop', 'r restart'], 30)).toBe('s stop  ? all keys  q quit');
-        expect(fitHints(['s stop'], 5)).toBe('? all keys  q quit');
+        expect(fitHints(['s stop', 'r restart'], ['? all keys', 'q quit'], 80)).toBe('s stop  r restart  ? all keys  q quit');
+        expect(fitHints(['s stop', 'r restart'], ['? all keys', 'q quit'], 30)).toBe('s stop  ? all keys  q quit');
+        expect(fitHints(['s stop'], ['? all keys', 'q quit'], 5)).toBe('? all keys  q quit');
     });
 
     it('are all listed on the help screen', () => {
@@ -234,6 +234,75 @@ describe('LogView', () => {
         screen.fireKey('end');
         await screen.waitFor(() => expect(line('line 52.')).toBeTruthy());
         expect(line('api logs')).toContain('following');
+    });
+
+    describe('search', () => {
+        const styleOf = (text: string) => {
+            const row = screen.lastFrame().findIndex((r) => r.includes(text));
+            return screen.screen.back[row]![screen.lastFrame()[row]!.indexOf(text)]!;
+        };
+        const bottom = () => screen.lastFrame().findLast((row) => row.trim() !== '') ?? '';
+
+        it('shows colors', () => {
+            log = 'plain \x1b[31mred\x1b[0m\n';
+            screen.fireKey('l');
+            expect(styleOf('red')).toMatchObject({ fg: { type: 'named', name: 'red' } });
+            expect(styleOf('plain').fg).toEqual({ type: 'none' });
+        });
+
+        it('jumps to matches while typing, and between them', () => {
+            screen.fireKey('/');
+            expect(line('api logs')).toContain('following');
+            screen.typeText('line 1');
+            expect(bottom()).toContain('11/11'); // 1 and 10 to 19
+            expect(line('line 19.')).toBeTruthy();
+            expect(styleOf('line 19.')).toMatchObject({ inverse: true, bold: true });
+            expect(styleOf('line 18.')).toMatchObject({ inverse: true, bold: false });
+            expect(line('api logs')).toContain('paused');
+
+            screen.fireKey('enter');
+            screen.pressKeys(['n', 'n']);
+            expect(bottom()).toContain('9/11');
+            screen.pressKeys(['N', 'N', 'N']); // around the end
+            expect(bottom()).toContain('1/11');
+            expect(line('line 1.')).toBeTruthy();
+
+            screen.fireKey('escape');
+            expect(bottom()).toContain('/ search');
+            expect(styleOf('line 1.').inverse).toBe(false);
+            expect(line('line 1.')).toBeTruthy(); // stays there
+            screen.fireKey('escape');
+            expect(line('Shop')).toBeTruthy();
+        });
+
+        it('returns to where it began when cancelled, or when nothing is found', () => {
+            screen.pressKeys(['l', '/']);
+            screen.typeText('line 7.');
+            expect(line('line 7.')).toBeTruthy();
+            screen.typeText('q'); // just text here
+            expect(onQuit).not.toHaveBeenCalled();
+            expect(bottom()).toContain('none found');
+            expect(line('line 50.')).toBeTruthy();
+            screen.fireKey('backspace');
+            expect(line('line 7.')).toBeTruthy();
+            screen.fireKey('escape');
+            expect(line('line 50.')).toBeTruthy();
+            expect(line('api logs')).toContain('following');
+        });
+
+        it('finds errors, and keeps marking new ones after returning to the end', async () => {
+            log = `TypeError: x\n${log}`;
+            screen.pressKeys(['l', 'e']);
+            expect(bottom()).toMatch(/errors +1\/1/);
+            expect(line('TypeError: x')).toBeTruthy();
+            screen.fireKey('end');
+            expect(line('api logs')).toContain('following');
+            log += 'fatal: y\n';
+            await screen.waitFor(() => expect(bottom()).toContain('-/2'));
+            expect(styleOf('fatal').inverse).toBe(true);
+            screen.fireKey('n');
+            expect(bottom()).toContain('2/2');
+        });
     });
 
     it('returns to the same selected service', async () => {

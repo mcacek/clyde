@@ -1,8 +1,8 @@
 /** @jsxImportSource @termuijs/jsx */
-import { printableChar } from '@termuijs/core';
-import { getCurrentApp, useEffect, useInput, useRef, useState, useTerminalSize } from '@termuijs/jsx';
+import { useInput, useRef, useState, useTerminalSize } from '@termuijs/jsx';
 import { Marker, Screen } from './Screen';
-import { createInput, editInput, insertText, visibleParts, type TextInput } from './text-input';
+import { createInput, insertText, typeKey, visibleParts, type TextInput } from './text-input';
+import { usePaste } from './use-paste';
 
 const LABEL_WIDTH = 10;
 /** Title, borders, hint, error and help line. */
@@ -72,25 +72,10 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
         else if (key === 'enter') submit();
         else if (key === 'up' || (key === 'tab' && event.shift)) move(-1);
         else if (key === 'down' || key === 'tab') move(1);
-        else {
-            const char = printableChar(event);
-            editActive((input) => (char !== null && !isNamedKey(key) ? insertText(input, char) : editInput(input, key, event.ctrl)));
-        }
+        else editActive((input) => typeKey(input, key, event));
     });
 
-    useEffect(() => {
-        const app = getCurrentApp();
-        if (!app) return;
-        // Without bracketed paste, a newline in pasted text would act as Enter.
-        app.terminal.enableBracketedPaste();
-        const unsubscribe = app.events.on('paste', (text) => {
-            editActive((input) => insertText(input, text.trim().replace(/\s*[\r\n]+\s*/g, ' ')));
-        });
-        return () => {
-            unsubscribe();
-            app.terminal.disableBracketedPaste();
-        };
-    }, []);
+    usePaste((text) => editActive((input) => insertText(input, text)));
 
     const size = useTerminalSize();
     const inputWidth = Math.max(4, (size.cols || 80) - 2 - 1 - LABEL_WIDTH - 2);
@@ -124,11 +109,6 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
             <text color="brightBlack">{'↑/↓ field  enter save  esc cancel'}</text>
         </Screen>
     );
-}
-
-/** Multi-character names such as "left"; typed graphemes like emoji are never plain ASCII words. */
-function isNamedKey(key: string): boolean {
-    return key !== 'space' && /^[a-z0-9]{2,}$/.test(key);
 }
 
 function toRows(field: FormField): Row[] {
