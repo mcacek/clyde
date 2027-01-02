@@ -1,6 +1,7 @@
 /** @jsxImportSource @termuijs/jsx */
 import { printableChar } from '@termuijs/core';
 import { getCurrentApp, useEffect, useInput, useRef, useState, useTerminalSize } from '@termuijs/jsx';
+import { Marker, Screen } from './Screen';
 import { createInput, editInput, insertText, visibleParts, type TextInput } from './text-input';
 
 const LABEL_WIDTH = 10;
@@ -98,7 +99,7 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
     const first = Math.max(0, Math.min(active - visibleRows + 1, rows.length - visibleRows));
 
     return (
-        <box flexGrow={1}>
+        <Screen>
             <text bold color="cyan">
                 {title}
             </text>
@@ -109,9 +110,7 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
                     const { before, after } = visibleParts(isActive ? input : { ...input, cursor: 0 }, inputWidth);
                     return (
                         <row height={1}>
-                            <text width={1} color="cyan">
-                                {isActive ? '›' : ' '}
-                            </text>
+                            <Marker selected={isActive} />
                             <text width={LABEL_WIDTH} color={isActive ? 'cyan' : 'brightBlack'}>
                                 {label}
                             </text>
@@ -123,7 +122,7 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
             <text color="brightBlack">{rows[active]!.field.hint ?? ' '}</text>
             <text color="red">{error ?? ' '}</text>
             <text color="brightBlack">{'↑/↓ field  enter save  esc cancel'}</text>
-        </box>
+        </Screen>
     );
 }
 

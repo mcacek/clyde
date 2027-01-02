@@ -1,11 +1,12 @@
 /** @jsxImportSource @termuijs/jsx */
 import { useEffect, useInterval, useKeymap, useState, useTerminalSize, type KeyBinding } from '@termuijs/jsx';
 import { FollowLabel, useLog } from './LogPane';
+import { Marker, Screen } from './Screen';
 import type { StatusLabel } from './status';
 import type { ServiceController, ServiceState } from './supervisor';
 
 /** Header, borders, column titles, details and help. */
-const CHROME_ROWS = 8;
+const CHROME_ROWS = 7;
 const MAX_PROBLEMS = 3;
 const STATUS_WIDTH = 10;
 /** Below this many columns there is no room for the log next to the list. */
@@ -24,12 +25,19 @@ export function useSplitLayout(): boolean {
     return (useTerminalSize().cols || 80) >= SPLIT_MIN_COLS;
 }
 
+export interface Tab {
+    label: string;
+    active: boolean;
+    total: number;
+    running: number;
+    failed: number;
+}
+
 export interface ProcessListProps {
     /** Identifies the tab. Changing it moves the selection to `initialIndex`. */
     id: string;
     projectName: string;
-    tabs: { label: string; active: boolean }[];
-    summary: string;
+    tabs: Tab[];
     nameTitle: string;
     columns: Column[];
     status: (state: ServiceState) => StatusLabel;
@@ -41,11 +49,14 @@ export interface ProcessListProps {
     notice?: string;
     /** Settings or includes that could not be loaded. */
     problems: readonly string[];
-    help: [string, string];
+    /** The most useful keys for the selected entry, most important first. Those that do not fit are left out. */
+    hints: (selected?: ServiceState) => string[];
     initialIndex: number;
     /** Keys that act on the selected entry. They do nothing in an empty list. */
     entryKeys: Record<string, (state: ServiceState) => void>;
     keys: KeyBinding[];
+    /** Called before any of `keys`, which may lead to another view. */
+    onLeave: (current: ServiceState) => void;
     onSwitchTab: (current?: ServiceState) => void;
 }
 
@@ -88,7 +99,13 @@ export function ProcessList(props: ProcessListProps) {
                 if (current) act(current);
             },
         })),
-        ...props.keys,
+        ...props.keys.map((binding) => ({
+            ...binding,
+            action: () => {
+                if (current) props.onLeave(current);
+                binding.action();
+            },
+        })),
         { key: 'tab', action: () => props.onSwitchTab(current) },
     ]);
 
@@ -119,13 +136,11 @@ export function ProcessList(props: ProcessListProps) {
                 const { icon, color, label } = props.status(state);
                 return (
                     <row height={1}>
-                        <text width={1} color="cyan">
-                            {selected ? '›' : ' '}
-                        </text>
+                        <Marker selected={selected} />
                         <text width={1} color={color}>
                             {icon}
                         </text>
-                        <text flexGrow={1} bold={selected}>
+                        <text flexGrow={1} bold={selected} color={selected ? 'cyan' : undefined}>
                             {state.config.name}
                         </text>
                         <text width={STATUS_WIDTH} color={color}>
@@ -142,31 +157,25 @@ export function ProcessList(props: ProcessListProps) {
     );
 
     return (
-        <box flexGrow={1}>
+        <Screen>
             <row height={1} gap={2}>
                 <text bold color="cyan" flexGrow={1}>
                     {props.projectName}
                 </text>
-                {props.tabs.map(({ label, active }) => (
-                    <text width={label.length + 2} bold={active} color={active ? 'cyan' : 'brightBlack'}>
-                        {active ? `[${label}]` : ` ${label} `}
-                    </text>
-                ))}
-                <text width={24} align="right">
-                    {props.summary}
-                </text>
+                {props.tabs.map(tabTitle)}
             </row>
             {split ? (
                 <row flexGrow={1} gap={0}>
                     {list}
                     <box border="round" borderColor="brightBlack" width={cols - listWidth}>
-                        <row height={1} gap={2}>
+                        <row height={1}>
+                            <Marker selected={current !== undefined} />
                             <text bold color="cyan" flexGrow={1}>
                                 {current ? `${current.config.name} log` : 'Log'}
                             </text>
                             {current
                                 ? logColumns.map(({ title, value }) => {
-                                      const text = `${title} ${value(current, now)}`;
+                                      const text = `${title} ${value(current, now)} `;
                                       return (
                                           <text width={text.length} color="brightBlack">
                                               {text}
@@ -190,10 +199,37 @@ export function ProcessList(props: ProcessListProps) {
                 <text height={1} color="yellow">{`! ${problem}`}</text>
             ))}
             <Details state={current} notice={notice} outdatedText={props.outdatedText} showOutput={!split} />
-            <text color="brightBlack">{split ? `${props.help[0]}  PgUp/PgDn scroll log` : props.help[0]}</text>
-            <text color="brightBlack">{props.help[1]}</text>
-        </box>
+            <text color="brightBlack">{fitHints(props.hints(current), cols)}</text>
+        </Screen>
     );
+}
+
+/** The counts use the icons of the rows, and show failures on the tab that is not open too. */
+function tabTitle({ label, active, total, running, failed }: Tab) {
+    const title = active ? `[${label}]` : ` ${label} `;
+    const count = `${running > 0 ? '●' : '○'} ${running}/${total}`;
+    const failures = `× ${failed}`;
+    return [
+        <text width={title.length} bold={active} color={active ? 'cyan' : 'brightBlack'}>
+            {title}
+        </text>,
+        <text width={count.length} color={running > 0 ? 'green' : 'brightBlack'}>
+            {count}
+        </text>,
+        failed > 0 ? (
+            <text width={failures.length} color="red">
+                {failures}
+            </text>
+        ) : null,
+    ];
+}
+
+/** Always ends with how to find the other keys. */
+export function fitHints(hints: readonly string[], width: number): string {
+    const line = (count: number) => [...hints.slice(0, count), '? all keys', 'q quit'].join('  ');
+    let count = hints.length;
+    while (count > 0 && line(count).length > width) count--;
+    return line(count);
 }
 
 interface DetailsProps {
