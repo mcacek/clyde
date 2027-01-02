@@ -17,7 +17,7 @@ async function openInitialProject(): Promise<void> {
         process.exit(0);
     }
     if (command.type === 'init') {
-        console.log(initConfig(command.path, command.detect));
+        console.log(await initConfig(command.path, command.detect ? workspace.plugins : undefined));
         process.exit(0);
     }
     const path = command.path ?? '.';

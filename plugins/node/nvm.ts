@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import { findUp, runTool, type Env, type Integration } from './integration';
+import { findUp, runTool, type Env, type Integration } from 'clyde/plugin';
 
 /** Homebrew keeps the script apart from NVM_DIR. */
 const HOMEBREW_SCRIPTS = ['/opt/homebrew/opt/nvm/nvm.sh', '/usr/local/opt/nvm/nvm.sh'];

@@ -24,11 +24,11 @@ To uninstall, run `pnpm remove -g clyde`.
 
 ```
 clyde init [folder]            # an empty clyde.json
-clyde init [folder] --detect   # with services and scripts from package.json
+clyde init [folder] --detect   # with the services and scripts it finds
 ```
 
-`--detect` adds each package.json script by name, run with the package manager the
-project uses:
+Detection is up to [plugins](#plugins). For Node, it adds each package.json script by name,
+run with the package manager the project uses:
 
 - `dev`, `develop`, `watch`, `worker` and `storybook` become services, also in names
   like `dev:api` or `api:dev`. So do `start`, `serve` and `preview` if there is no dev
@@ -126,8 +126,38 @@ the same job for the folder each process runs in:
 An integration only acts if the tool is installed and the folder uses it. A service's own
 `env` always wins. All are on by default, and can be turned off in the settings.
 
-To add one, implement `Integration` from `src/integrations/integration.ts`, and list it in
-`src/integrations/index.ts` and `clyde-settings.schema.json`.
+These two come from the built-in Node plugin, see below.
+
+## Plugins
+
+Everything that is specific to a technology lives in a plugin. A plugin can do two things:
+
+- **detect** services and scripts for `clyde init --detect`
+- add **integrations**, which set up the environment of each process
+
+The one for Node is in `plugins/node`. To support something else, add a folder next to it
+and list it in `src/plugins.ts`:
+
+```ts
+import { definePlugin, findUp } from 'clyde/plugin';
+
+export default definePlugin({
+    name: 'python',
+    apiVersion: 1,
+    integrations: [{
+        name: 'venv',
+        description: 'Use the closest .venv',
+        provides: 'python',
+        environment: async ({ cwd, env }) => {
+            const venv = findUp(cwd, ['.venv']);
+            return venv && { VIRTUAL_ENV: venv, PATH: `${venv}/bin:${env.PATH}` };
+        },
+    }],
+});
+```
+
+Plugins only import from `clyde/plugin`, which is `src/plugin.ts`. Loading plugins from
+outside this repo is not possible yet.
 
 ## Settings
 

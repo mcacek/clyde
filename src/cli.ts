@@ -14,7 +14,8 @@ init creates a ${CONFIG_FILENAME} in the folder, by default the current one. To 
 folder that is itself called init, use ./init.
 
 Options:
-  -d, --detect   With init: add services and scripts from package.json
+  -d, --detect   With init: add services and scripts found in the folder,
+                 such as those in package.json
   -h, --help     Show this help
   -v, --version  Show the version`;
 

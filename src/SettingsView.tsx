@@ -1,22 +1,24 @@
 /** @jsxImportSource @termuijs/jsx */
 import { useKeyboardNavigation, useKeymap, useState } from '@termuijs/jsx';
 import { shortenHome } from './config';
-import { INTEGRATIONS, isEnabled } from './integrations';
+import type { Integration } from './plugin';
+import { isEnabled } from './plugins';
 import type { SettingsStore } from './settings';
 
 export interface SettingsViewProps {
     store: SettingsStore;
+    integrations: readonly Integration[];
     onClose: () => void;
     onQuit: () => void;
 }
 
 /** Edits the user's settings. Every change is saved right away. */
-export function SettingsView({ store, onClose, onQuit }: SettingsViewProps) {
+export function SettingsView({ store, integrations, onClose, onQuit }: SettingsViewProps) {
     const [{ settings, problem }, setCurrent] = useState(() => store.read());
     const [error, setError] = useState<string | undefined>(undefined);
 
     const toggle = (index: number) => {
-        const integration = INTEGRATIONS[index];
+        const integration = integrations[index];
         if (!integration) return;
         try {
             // From the file, which may have changed since it was shown.
@@ -28,7 +30,7 @@ export function SettingsView({ store, onClose, onQuit }: SettingsViewProps) {
         setCurrent(store.read());
     };
 
-    const { selectedIndex } = useKeyboardNavigation({ itemCount: INTEGRATIONS.length, onSelect: toggle });
+    const { selectedIndex } = useKeyboardNavigation({ itemCount: integrations.length, onSelect: toggle });
     useKeymap([
         { key: 'space', action: () => toggle(selectedIndex) },
         { key: 'escape', action: onClose },
@@ -41,7 +43,7 @@ export function SettingsView({ store, onClose, onQuit }: SettingsViewProps) {
             <text bold color="cyan">Settings</text>
             <box border="round" borderColor="brightBlack" flexGrow={1}>
                 <text color="brightBlack">INTEGRATIONS</text>
-                {INTEGRATIONS.map((integration, i) => {
+                {integrations.map((integration, i) => {
                     const selected = i === selectedIndex;
                     const enabled = isEnabled(integration, settings);
                     return (

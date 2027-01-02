@@ -13,7 +13,7 @@
         "integrations": {
             "description": "Support for tools that normally work through a shell hook.",
             "type": "object",
-            "additionalProperties": false,
+            "additionalProperties": { "$ref": "#/definitions/integration" },
             "properties": {
                 "fnm": {
                     "description": "Runs processes with the Node version their folder pins.",

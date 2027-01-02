@@ -2,6 +2,7 @@
 import { useState } from '@termuijs/jsx';
 import { Dashboard } from './Dashboard';
 import { ProjectPicker } from './ProjectPicker';
+import { integrationsOf } from './plugins';
 import { SettingsView } from './SettingsView';
 import type { Workspace } from './workspace';
 
@@ -18,7 +19,16 @@ export function App({ workspace, cwd, onQuit }: AppProps) {
     const { session } = workspace;
     const openSettings = () => setInSettings(true);
 
-    if (inSettings) return <SettingsView store={workspace.settings} onClose={() => setInSettings(false)} onQuit={onQuit} />;
+    if (inSettings) {
+        return (
+            <SettingsView
+                store={workspace.settings}
+                integrations={integrationsOf(workspace.plugins)}
+                onClose={() => setInSettings(false)}
+                onQuit={onQuit}
+            />
+        );
+    }
 
     // Going through the picker unmounts the dashboard, so no state carries over between projects.
     if (picking || !session) {

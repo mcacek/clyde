@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { ConfigError, type ConfigEntry, type NewConfig } from './config';
+import type { Detected, DetectedScript, DetectedService } from 'clyde/plugin';
 
 type Manager = 'pnpm' | 'yarn' | 'bun' | 'npm';
 
@@ -22,7 +22,7 @@ const DEV = new Set(['dev', 'develop', 'watch', 'worker', 'storybook']);
 const PRODUCTION = new Set(['start', 'serve', 'preview']);
 
 /** Turn a folder's package.json scripts into config entries, or return undefined if it has no package.json. */
-export function detectPackageJson(dir: string): NewConfig | undefined {
+export function detectPackageJson(dir: string): Detected | undefined {
     const file = join(dir, 'package.json');
     if (!existsSync(file)) return undefined;
 
@@ -30,9 +30,9 @@ export function detectPackageJson(dir: string): NewConfig | undefined {
     try {
         json = JSON.parse(readFileSync(file, 'utf8'));
     } catch (err) {
-        throw new ConfigError(`Cannot read ${file}: ${(err as Error).message}`);
+        throw new Error(`Cannot read ${file}: ${(err as Error).message}`);
     }
-    if (!isObject(json)) throw new ConfigError(`${file} must contain an object`);
+    if (!isObject(json)) throw new Error(`${file} must contain an object`);
 
     const commands = new Map(
         Object.entries(isObject(json.scripts) ? json.scripts : {})
@@ -42,8 +42,8 @@ export function detectPackageJson(dir: string): NewConfig | undefined {
     const hasDevServer = names.some((name) => ['dev', 'develop'].includes(name.split(':')[0]!));
     const manager = packageManager(dir, json.packageManager);
 
-    const services: Record<string, ConfigEntry> = {};
-    const scripts: Record<string, ConfigEntry> = {};
+    const services: Record<string, DetectedService> = {};
+    const scripts: Record<string, DetectedScript> = {};
     for (const name of names) {
         const command = `${manager} run ${quote(name)}`;
         if (isService(name, hasDevServer)) {
