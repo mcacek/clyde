@@ -138,7 +138,7 @@ export class Supervisor implements ServiceController {
 
         let env: Env;
         try {
-            env = await resolveEnvironment(this.integrations(), { cwd: config.cwd, env: process.env });
+            env = await resolveEnvironment(this.integrations(), { cwd: config.cwd, env: withColor(process.env) });
         } catch (err) {
             if (isCurrent()) this.update(name, { status: 'crashed', error: (err as Error).message });
             return;
@@ -147,9 +147,11 @@ export class Supervisor implements ServiceController {
 
         this.store.clear(name);
         const log = this.store.openLog(name);
+        const childEnv = { ...env, ...config.env };
+        if (childEnv.NO_COLOR) delete childEnv.FORCE_COLOR; // tools complain about having both
         const child = spawn('/bin/sh', ['-c', WRAPPER, 'sh', config.command, this.store.path(name, 'exit')], {
             cwd: config.cwd,
-            env: { ...env, ...config.env } as NodeJS.ProcessEnv,
+            env: childEnv as NodeJS.ProcessEnv,
             detached: true,
             stdio: ['ignore', log, log],
         });
@@ -384,6 +386,11 @@ export class Supervisor implements ServiceController {
     private notify(): void {
         for (const listener of this.listeners) listener();
     }
+}
+
+/** Many tools only use color in a terminal, and here they write to a file. 1 stands for the 16 basic colors. */
+function withColor(env: Env): Env {
+    return { FORCE_COLOR: '1', ...env };
 }
 
 export function isRunning({ pid, identity }: RunRecord): boolean {

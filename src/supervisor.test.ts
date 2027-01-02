@@ -205,6 +205,23 @@ describe('integrations', () => {
         await until(() => expect(supervisor.readLog('svc')).toBe(`${dir} hi\n`));
     });
 
+    it('asks for color, unless the environment says otherwise', async () => {
+        vi.stubEnv('FORCE_COLOR', undefined);
+        vi.stubEnv('NO_COLOR', undefined);
+        const show = 'echo "color:$FORCE_COLOR"; sleep 60';
+        await start(show, async () => ({}));
+        await until(() => expect(supervisor.readLog('svc')).toBe('color:1\n'));
+        await supervisor.stop('svc');
+        supervisor.dispose();
+        await start(show, async () => ({ FORCE_COLOR: '0' }));
+        await until(() => expect(supervisor.readLog('svc')).toBe('color:0\n'));
+        await supervisor.stop('svc');
+        supervisor.dispose();
+        await start(show, async () => ({ NO_COLOR: '1' }));
+        await until(() => expect(supervisor.readLog('svc')).toBe('color:\n'));
+        vi.unstubAllEnvs();
+    });
+
     it('does not launch when an integration fails', async () => {
         await start('echo ran', async () => {
             throw new Error('version not installed');
@@ -228,7 +245,7 @@ describe('integrations', () => {
 });
 
 it('reports the port a service really listens on, until it stops', async () => {
-    const listenOnAny = 'node -e \'require("net").createServer().listen(0, function () { console.log(this.address().port) })\'';
+    const listenOnAny = 'node -e \'require("net").createServer().listen(0, function () { console.log(String(this.address().port)) })\'';
     setup(listenOnAny);
     await supervisor.start('svc');
     expect(state().ports).toBeUndefined();

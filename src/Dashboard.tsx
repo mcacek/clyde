@@ -1,5 +1,5 @@
 /** @jsxImportSource @termuijs/jsx */
-import { useEffect, useState } from '@termuijs/jsx';
+import { flushPendingUpdates, useEffect, useState } from '@termuijs/jsx';
 import { shortenHome, type Kind } from './config';
 import type { EntryDraft, EntryLocation, ProjectEditor } from './config-editor';
 import { Confirm } from './Confirm';
@@ -50,7 +50,7 @@ export interface DashboardProps {
 
 type View =
     | { type: 'list' }
-    | { type: 'logs'; name: string }
+    | { type: 'logs'; name: string; searching?: boolean }
     | { type: 'edit'; original: string | null; draft: EntryDraft; location: EntryLocation }
     | { type: 'delete'; name: string; location?: EntryLocation }
     | { type: 'stopAll'; names: string[] }
@@ -79,6 +79,8 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
     const open = (next: View) => {
         setNotice(undefined);
         setView(next);
+        // Keys can arrive several at a time. Those after this one are meant for the new view.
+        flushPendingUpdates();
     };
     const openFor =
         (next: (name: string) => View) =>
@@ -98,7 +100,16 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
     if (view.type === 'logs') {
         const state = states.find((s) => s.config.name === view.name);
         if (state) {
-            return <LogView service={state} status={status(state)} services={controller} onClose={showList} onQuit={onQuit} />;
+            return (
+                <LogView
+                    searching={view.searching}
+                    service={state}
+                    status={status(state)}
+                    services={controller}
+                    onClose={showList}
+                    onQuit={onQuit}
+                />
+            );
         }
     }
     if (view.type === 'edit') {
@@ -206,6 +217,7 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
     const entryKeys = {
         s: toggle,
         l: openLogs,
+        '/': openFor((name) => ({ type: 'logs', name, searching: true })),
         e: openFor((name) => ({ type: 'edit', original: name, draft: editor.load(kind, name), location: editor.locate(kind, name) })),
         d: openFor((name) => ({ type: 'delete', name, location: locateIfDefined(name) })),
     };
@@ -241,7 +253,7 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
                 emptyText="No scripts yet. Press n to add one."
                 outdatedText="Settings changed since it started. They apply to the next run."
                 hints={(entry) => [
-                    ...(entry ? [isActive(entry.status) ? 's stop' : 'enter run', 'l log', 'e edit'] : []),
+                    ...(entry ? [isActive(entry.status) ? 's stop' : 'enter run', 'l log', '/ search', 'e edit'] : []),
                     'n new',
                     'tab services',
                     'o projects',
@@ -266,7 +278,7 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
             emptyText="No services yet. Press n to add one."
             outdatedText="Settings changed since it started. Press r to restart and apply them."
             hints={(entry) => [
-                ...(entry ? [...(isActive(entry.status) ? ['s stop', 'r restart'] : ['s start']), 'l log', 'e edit'] : []),
+                ...(entry ? [...(isActive(entry.status) ? ['s stop', 'r restart'] : ['s start']), 'l log', '/ search', 'e edit'] : []),
                 'n new',
                 'tab scripts',
                 'o projects',

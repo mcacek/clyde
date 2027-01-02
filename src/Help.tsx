@@ -36,6 +36,7 @@ export function Help({ kind, split, onClose, onQuit }: HelpProps) {
                   ['r', 'restart'],
               ] satisfies Line[])),
         ['l', 'full-screen log'],
+        ['/', 'search the log'],
         ['e', 'edit'],
         ['d', 'delete'],
         ...(isScript ? [] : ([undefined, 'ALL SERVICES', ['a', 'start all'], ['x', 'stop all']] satisfies Line[])),

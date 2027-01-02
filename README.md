@@ -115,7 +115,17 @@ On a terminal of at least 100 columns, the log of the selected service or script
 next to the list. `PgUp`, `PgDn`, `Home` and `End` scroll it, and `End` follows new output
 again. On a narrower one the list takes the whole width, with more columns.
 
-Press `l` for the log on the whole screen.
+Press `l` for the log on the whole screen, or `/` to open it with a search. There:
+
+- `/` searches as you type, starting from the newest match. An uppercase letter makes it
+  match case. `enter` keeps the matches marked, `esc` goes back to where you were.
+- `e` marks lines that look like errors, by words such as `TypeError`, `failed` or `fatal`.
+- `n` goes to an older match and `N` to a newer one. `End` follows new output again.
+
+Logs keep the colors of the output. Many tools only use color in a terminal, so clyde sets
+`FORCE_COLOR=1` for everything it starts, unless you have set it yourself or use `NO_COLOR`.
+This also applies to commands whose output a script reads. If that causes trouble, add
+`"env": { "FORCE_COLOR": "0" }` to the service or script.
 
 ## Tool integrations
 

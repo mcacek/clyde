@@ -1,6 +1,7 @@
 /** @jsxImportSource @termuijs/jsx */
 import { useEffect, useInterval, useKeymap, useState, useTerminalSize, type KeyBinding } from '@termuijs/jsx';
-import { FollowLabel, useLog } from './LogPane';
+import { fitHints } from './hints';
+import { FollowLabel, LogLines, useLog } from './LogPane';
 import { Marker, Screen } from './Screen';
 import type { StatusLabel } from './status';
 import type { ServiceController, ServiceState } from './supervisor';
@@ -188,7 +189,7 @@ export function ProcessList(props: ProcessListProps) {
                         {log.visible.length === 0 ? (
                             <text color="brightBlack">{current ? 'No output yet' : ' '}</text>
                         ) : (
-                            log.visible.map((row) => <text height={1}>{row || ' '}</text>)
+                            <LogLines lines={log.visible} />
                         )}
                     </box>
                 </row>
@@ -199,7 +200,7 @@ export function ProcessList(props: ProcessListProps) {
                 <text height={1} color="yellow">{`! ${problem}`}</text>
             ))}
             <Details state={current} notice={notice} outdatedText={props.outdatedText} showOutput={!split} />
-            <text color="brightBlack">{fitHints(props.hints(current), cols)}</text>
+            <text color="brightBlack">{fitHints(props.hints(current), ['? all keys', 'q quit'], cols)}</text>
         </Screen>
     );
 }
@@ -222,14 +223,6 @@ function tabTitle({ label, active, total, running, failed }: Tab) {
             </text>
         ) : null,
     ];
-}
-
-/** Always ends with how to find the other keys. */
-export function fitHints(hints: readonly string[], width: number): string {
-    const line = (count: number) => [...hints.slice(0, count), '? all keys', 'q quit'].join('  ');
-    let count = hints.length;
-    while (count > 0 && line(count).length > width) count--;
-    return line(count);
 }
 
 interface DetailsProps {

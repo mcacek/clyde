@@ -1,4 +1,4 @@
-import { splitGraphemes, stringWidth } from '@termuijs/core';
+import { printableChar, splitGraphemes, stringWidth, type KeyEvent } from '@termuijs/core';
 
 /** A single line of text with a cursor. Positions count graphemes, not code units. */
 export interface TextInput {
@@ -17,6 +17,17 @@ export function insertText(input: TextInput, text: string): TextInput {
         chars: [...input.chars.slice(0, input.cursor), ...added, ...input.chars.slice(input.cursor)],
         cursor: input.cursor + added.length,
     };
+}
+
+/** Apply any key: text is inserted, and editing keys do what they say. */
+export function typeKey(input: TextInput, key: string, event: KeyEvent): TextInput {
+    const char = printableChar(event);
+    return char !== null && !isNamedKey(key) ? insertText(input, char) : editInput(input, key, event.ctrl);
+}
+
+/** Multi-character names such as "left"; typed graphemes like emoji are never plain ASCII words. */
+function isNamedKey(key: string): boolean {
+    return key !== 'space' && /^[a-z0-9]{2,}$/.test(key);
 }
 
 /** Apply an editing key. Returns the same object when the key does nothing. */
