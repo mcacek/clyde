@@ -79,7 +79,7 @@ beforeEach(() => {
         stop: stopScript,
         readLog: () => 'script output\n',
     };
-    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />, { width: 80, height: 24 });
+    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} problems={[]} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />, { width: 80, height: 24 });
 });
 afterEach(() => screen.unmount());
 
@@ -335,7 +335,7 @@ describe('next to the list on a wide terminal', () => {
         const scripts = { ...controller, getStates: () => [service('seed'), service('lint')], readLog: (name: string) => `${name} output\n`, start: runScript };
         const services = { ...controller, readLog: (name: string) => (name === 'api' ? log : `${name} output\n`) };
         screen = render(
-            <Dashboard services={services} scripts={scripts} editor={editor} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />,
+            <Dashboard services={services} scripts={scripts} editor={editor} problems={[]} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />,
             { width: 120, height: 24 },
         );
     });

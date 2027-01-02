@@ -29,7 +29,8 @@ export interface DashboardProps {
     scripts: ServiceController;
     editor: ProjectEditor;
     /** Why the user's settings could not be read. */
-    settingsProblem?: string;
+    /** Shown with those of the config. */
+    problems: readonly string[];
     onOpenProjects: () => void;
     onOpenSettings: () => void;
     onQuit: () => void;
@@ -42,7 +43,7 @@ type View =
     | { type: 'delete'; name: string; location?: EntryLocation }
     | { type: 'project' };
 
-export function Dashboard({ services, scripts, editor, settingsProblem, onOpenProjects, onOpenSettings, onQuit }: DashboardProps) {
+export function Dashboard({ services, scripts, editor, problems, onOpenProjects, onOpenSettings, onQuit }: DashboardProps) {
     const serviceStates = useStates(services);
     const scriptStates = useStates(scripts);
 
@@ -160,7 +161,7 @@ export function Dashboard({ services, scripts, editor, settingsProblem, onOpenPr
         controller,
         status,
         notice,
-        problems: settingsProblem ? [settingsProblem, ...editor.problems] : editor.problems,
+        problems: [...problems, ...editor.problems],
         initialIndex: Math.max(0, states.findIndex((s) => s.config.name === selected[kind])),
     };
     const entryKeys = {

@@ -135,8 +135,8 @@ Everything that is specific to a technology lives in a plugin. A plugin can do t
 - **detect** services and scripts for `clyde init --detect`
 - add **integrations**, which set up the environment of each process
 
-The one for Node is in `plugins/node`. To support something else, add a folder next to it
-and list it in `src/plugins.ts`:
+The one for Node ships with clyde, in `plugins/node`. To support something else, write a
+plugin in a folder of your own, such as `~/clyde-python/index.ts`:
 
 ```ts
 import { definePlugin, findUp } from 'clyde/plugin';
@@ -150,14 +150,34 @@ export default definePlugin({
         provides: 'python',
         environment: async ({ cwd, env }) => {
             const venv = findUp(cwd, ['.venv']);
-            return venv && { VIRTUAL_ENV: venv, PATH: `${venv}/bin:${env.PATH}` };
+            if (!venv) return undefined; // does not apply here
+            return { VIRTUAL_ENV: venv, PATH: `${venv}/bin:${env.PATH}` };
         },
     }],
 });
 ```
 
-Plugins only import from `clyde/plugin`, which is `src/plugin.ts`. Loading plugins from
-outside this repo is not possible yet.
+Then add it to your settings under the same name. The path can be a file or a folder, and
+is relative to the settings file unless it starts with `/` or `~`:
+
+```json
+{
+    "plugins": {
+        "python": { "path": "~/clyde-python" }
+    }
+}
+```
+
+**A plugin runs with your full permissions, so only add those you trust.** That is why
+only your own settings can add plugins, and a project's `clyde.json` cannot. A plugin that
+is turned off is not loaded.
+
+- There is no build step. TypeScript and imports of other files work, and clyde provides
+  `clyde/plugin` itself. What it offers is in `src/plugin.ts`.
+- For types in your editor, point to that file in the plugin's `tsconfig.json`:
+  `"paths": { "clyde/plugin": ["/path/to/clyde/src/plugin.ts"] }`. It also needs `@types/bun`.
+- Restart clyde after changing a plugin's code.
+- If a plugin cannot be loaded, the dashboard says why and works without it.
 
 ## Settings
 
@@ -168,6 +188,9 @@ your projects and are saved in `~/.config/clyde/settings.json` (or under
 ```json
 {
     "$schema": "https://raw.githubusercontent.com/mcacek/clyde/main/clyde-settings.schema.json",
+    "plugins": {
+        "python": { "path": "~/clyde-python", "enabled": false }
+    },
     "integrations": {
         "fnm": { "enabled": false }
     }

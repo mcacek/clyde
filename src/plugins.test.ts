@@ -61,8 +61,8 @@ describe('detectProject', () => {
 
 it('has every integration on unless it is turned off', () => {
     const on = (settings: Parameters<typeof isEnabled>[1]) => integrationsOf(BUILTIN_PLUGINS).filter((i) => isEnabled(i, settings)).map((i) => i.name);
-    expect(on({ integrations: {} })).toEqual(['fnm', 'nvm']);
-    expect(on({ integrations: { fnm: { enabled: false } } })).toEqual(['nvm']);
+    expect(on({ integrations: {}, plugins: {} })).toEqual(['fnm', 'nvm']);
+    expect(on({ integrations: { fnm: { enabled: false } }, plugins: {} })).toEqual(['nvm']);
 });
 
 // Otherwise the built-in plugins would not show that the interface is enough for others.

@@ -2,8 +2,7 @@ import { existsSync } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
 import { ConfigError, createConfig, expandHome, loadProject, missingConfig, type ServiceConfig } from './config';
 import { ConfigFileEditor, type ProjectEditor } from './config-editor';
-import type { Plugin } from './plugin';
-import { BUILTIN_PLUGINS, integrationsOf, isEnabled } from './plugins';
+import { PluginHost } from './plugin-host';
 import { ProjectRegistry } from './project-registry';
 import { projectStateDir, RunStore, stateBaseDir } from './run-store';
 import { SettingsStore } from './settings';
@@ -42,9 +41,8 @@ export interface ProjectSwitcher {
 export class Workspace implements ProjectSwitcher {
     session: Session | undefined;
     readonly settings = new SettingsStore();
+    readonly plugins = new PluginHost(this.settings);
     private readonly registry = new ProjectRegistry(join(stateBaseDir(), 'projects.json'));
-
-    constructor(readonly plugins: readonly Plugin[] = BUILTIN_PLUGINS) {}
 
     get currentFile(): string | undefined {
         return this.session?.file;
@@ -69,12 +67,8 @@ export class Workspace implements ProjectSwitcher {
 
         this.close();
         const stateDir = projectStateDir(project.file);
-        const enabledIntegrations = () => {
-            const { settings } = this.settings.read();
-            return integrationsOf(this.plugins).filter((integration) => isEnabled(integration, settings));
-        };
         const supervise = (entries: ServiceConfig[], dir: string) => (
-            new Supervisor(entries, new RunStore(dir), undefined, enabledIntegrations)
+            new Supervisor(entries, new RunStore(dir), undefined, () => this.plugins.activeIntegrations())
         );
         const services = supervise(project.services, stateDir);
         const scripts = supervise(project.scripts, join(stateDir, 'scripts'));

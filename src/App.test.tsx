@@ -100,6 +100,8 @@ it('changes settings from the dashboard and the picker', () => {
     const saved = () => JSON.parse(readFileSync(join(dir, 'config', 'clyde', 'settings.json'), 'utf8')).integrations;
     show();
     screen.fireKey(',');
+    expect(line('node ')).toMatch(/› +on +node +Built in/);
+    screen.fireKey('down');
     expect(line('fnm ')).toMatch(/› +on +fnm/);
     screen.fireKey('enter');
     expect(line('fnm ')).toMatch(/› +off +fnm/);
@@ -109,10 +111,32 @@ it('changes settings from the dashboard and the picker', () => {
 
     screen.pressKeys(['o', ',']);
     expect(line('fnm ')).toMatch(/off/);
-    screen.fireKey('space');
+    screen.pressKeys(['down', 'space']);
     expect(saved()).toEqual({ fnm: { enabled: true } });
     screen.fireKey('escape');
     expect(line('○ alpha')).toBeTruthy();
+});
+
+it('turns plugins on and off, along with their integrations', async () => {
+    const config = join(dir, 'config', 'clyde');
+    mkdirSync(config, { recursive: true });
+    writeFileSync(join(dir, 'tool.mjs'), `export default { name: 'tool', apiVersion: 1, integrations: [
+        { name: 'hook', description: 'A test', environment: () => undefined }] }`);
+    writeFileSync(join(config, 'settings.json'), JSON.stringify({ plugins: {
+        tool: { path: join(dir, 'tool.mjs'), enabled: false }, lost: { path: './lost' },
+    } }));
+    await workspace.plugins.load();
+    show();
+    expect(line('! Plugin lost: there is no plugin at')).toBeTruthy();
+
+    screen.pressKeys([',', 'enter']); // node
+    expect(line('node ')).toMatch(/off/);
+    expect(line('fnm ')).toBe('');
+    expect(line('hook ')).toBe('');
+    screen.pressKeys(['down', 'enter']);
+    await vi.waitFor(() => expect(line('hook ')).toMatch(/on +hook +A test/));
+    expect(line('tool ')).toMatch(/› +on +tool/);
+    expect(workspace.plugins.activeIntegrations().map((i) => i.name)).toEqual(['hook']);
 });
 
 it('reports broken settings without overwriting them', () => {

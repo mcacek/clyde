@@ -2,7 +2,6 @@
 import { useState } from '@termuijs/jsx';
 import { Dashboard } from './Dashboard';
 import { ProjectPicker } from './ProjectPicker';
-import { integrationsOf } from './plugins';
 import { SettingsView } from './SettingsView';
 import type { Workspace } from './workspace';
 
@@ -23,7 +22,7 @@ export function App({ workspace, cwd, onQuit }: AppProps) {
         return (
             <SettingsView
                 store={workspace.settings}
-                integrations={integrationsOf(workspace.plugins)}
+                plugins={workspace.plugins}
                 onClose={() => setInSettings(false)}
                 onQuit={onQuit}
             />
@@ -49,7 +48,7 @@ export function App({ workspace, cwd, onQuit }: AppProps) {
             services={session.services}
             scripts={session.scripts}
             editor={session.editor}
-            settingsProblem={workspace.settings.read().problem}
+            problems={workspace.plugins.problems()}
             onOpenProjects={() => setPicking(true)}
             onOpenSettings={openSettings}
             onQuit={onQuit}
