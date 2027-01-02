@@ -102,8 +102,9 @@ function addIncludes(own: ProjectConfig, includes: Include[], file: string): Loa
             const qualify = (entry: ServiceConfig) => ({ ...entry, name: `${prefix}/${entry.name}` });
             const services = included.services.map(qualify);
             const scripts = included.scripts.map(qualify);
-            const clash = services.find(({ name }) => project.origins.services.has(name))
-                ?? scripts.find(({ name }) => project.origins.scripts.has(name));
+            const clash =
+                services.find(({ name }) => project.origins.services.has(name)) ??
+                scripts.find(({ name }) => project.origins.scripts.has(name));
             if (clash) throw new ConfigError(`the project already defines ${clash.name}`);
 
             files.add(included.file);

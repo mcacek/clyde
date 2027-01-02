@@ -26,13 +26,13 @@ describe('fnm', () => {
     };
     const pin = (name: string, content: string) => writeFileSync(join(dir, 'repo', name), content);
 
-    it.each(['.node-version', '.nvmrc'])('uses the version in a parent folder\'s %s', async (name) => {
+    it.each(['.node-version', '.nvmrc'])("uses the version in a parent folder's %s", async (name) => {
         install();
         pin(name, '20');
         expect(await fnm.environment({ cwd, env })).toEqual({ PATH: `/node:${env.PATH}` });
     });
 
-    it('follows fnm\'s own setting for package.json engines', async () => {
+    it("follows fnm's own setting for package.json engines", async () => {
         install();
         pin('package.json', '{ "engines": { "node": ">=20" } }');
         expect(await fnm.environment({ cwd, env })).toBeUndefined();
@@ -65,18 +65,23 @@ describe('nvm', () => {
         return join(dir, folder);
     };
     const pin = (name = '.nvmrc') => writeFileSync(join(dir, 'repo', name), '20');
-    beforeEach(() => { env.HOME = join(dir, 'home'); });
+    beforeEach(() => {
+        env.HOME = join(dir, 'home');
+    });
 
     it.each([
         ['home/.nvm', {}],
         ['home/.config/nvm', {}],
         ['custom', { NVM_DIR: 'custom' }],
-    ])('uses the version in a parent folder\'s .nvmrc, with nvm in %s', async (folder, extra: { NVM_DIR?: string }) => {
+    ])("uses the version in a parent folder's .nvmrc, with nvm in %s", async (folder, extra: { NVM_DIR?: string }) => {
         const NVM_DIR = install(folder);
         if (extra.NVM_DIR) env.NVM_DIR = join(dir, extra.NVM_DIR);
         pin();
         expect(await nvm.environment({ cwd, env })).toEqual({
-            PATH: `/nvm/bin:${env.PATH}`, NVM_DIR, NVM_BIN: '/nvm/bin', NVM_INC: '/nvm/include',
+            PATH: `/nvm/bin:${env.PATH}`,
+            NVM_DIR,
+            NVM_BIN: '/nvm/bin',
+            NVM_INC: '/nvm/include',
         });
     });
 

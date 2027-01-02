@@ -146,16 +146,18 @@ import { definePlugin, findUp } from 'clyde/plugin';
 export default definePlugin({
     name: 'python',
     apiVersion: 1,
-    integrations: [{
-        name: 'venv',
-        description: 'Use the closest .venv',
-        provides: 'python',
-        environment: async ({ cwd, env }) => {
-            const venv = findUp(cwd, ['.venv']);
-            if (!venv) return undefined; // does not apply here
-            return { VIRTUAL_ENV: venv, PATH: `${venv}/bin:${env.PATH}` };
+    integrations: [
+        {
+            name: 'venv',
+            description: 'Use the closest .venv',
+            provides: 'python',
+            environment: async ({ cwd, env }) => {
+                const venv = findUp(cwd, ['.venv']);
+                if (!venv) return undefined; // does not apply here
+                return { VIRTUAL_ENV: venv, PATH: `${venv}/bin:${env.PATH}` };
+            },
         },
-    }],
+    ],
 });
 ```
 
@@ -207,4 +209,13 @@ says so, uses the defaults and leaves the file alone.
 ```
 pnpm dev clyde.example.json
 pnpm test
+pnpm lint        # oxlint, or lint:fix
+pnpm format      # oxfmt, or format:check
+pnpm typecheck
 ```
+
+`pnpm install` sets up git hooks with [lefthook](https://lefthook.dev):
+
+- **commit**: fixes and formats the staged files, and checks that the message follows
+  [Conventional Commits](https://www.conventionalcommits.org), such as `feat: add a thing`
+- **push**: checks linting, formatting and types, and runs the tests

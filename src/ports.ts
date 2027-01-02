@@ -56,42 +56,53 @@ export function findOwners(processes: ProcessInfo[], groups: Set<number>): Map<n
 
 async function processesFromProc(): Promise<ProcessInfo[]> {
     const pids = (await readdir('/proc')).filter((name) => /^\d+$/.test(name));
-    const processes = await Promise.all(pids.map(async (pid) => {
-        const stat = await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => undefined); // it may have exited
-        if (stat === undefined) return [];
-        // The command name may contain spaces and parens, so start after the last one.
-        const [, ppid, pgid] = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
-        return [{ pid: Number(pid), ppid: Number(ppid), pgid: Number(pgid) }];
-    }));
+    const processes = await Promise.all(
+        pids.map(async (pid) => {
+            const stat = await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => undefined); // it may have exited
+            if (stat === undefined) return [];
+            // The command name may contain spaces and parens, so start after the last one.
+            const [, ppid, pgid] = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
+            return [{ pid: Number(pid), ppid: Number(ppid), pgid: Number(pgid) }];
+        }),
+    );
     return processes.flat();
 }
 
 async function portsFromProc(pids: number[]): Promise<Map<number, number[]>> {
     const tables = await Promise.all(['tcp', 'tcp6'].map((name) => readFile(`/proc/net/${name}`, 'utf8').catch(() => '')));
     const portByInode = new Map(tables.flatMap(parseProcNet));
-    return new Map(await Promise.all(pids.map(async (pid): Promise<[number, number[]]> => {
-        const fds = await readdir(`/proc/${pid}/fd`).catch(() => []); // it exited, or belongs to another user
-        const links = await Promise.all(fds.map((fd) => readlink(`/proc/${pid}/fd/${fd}`).catch(() => '')));
-        const ports = links.map((link) => portByInode.get(/^socket:\[(\d+)\]$/.exec(link)?.[1] ?? ''));
-        return [pid, ports.filter((port) => port !== undefined)];
-    })));
+    return new Map(
+        await Promise.all(
+            pids.map(async (pid): Promise<[number, number[]]> => {
+                const fds = await readdir(`/proc/${pid}/fd`).catch(() => []); // it exited, or belongs to another user
+                const links = await Promise.all(fds.map((fd) => readlink(`/proc/${pid}/fd/${fd}`).catch(() => '')));
+                const ports = links.map((link) => portByInode.get(/^socket:\[(\d+)\]$/.exec(link)?.[1] ?? ''));
+                return [pid, ports.filter((port) => port !== undefined)];
+            }),
+        ),
+    );
 }
 
 /** Listening sockets in /proc/net/tcp, as inode and port. */
 export function parseProcNet(table: string): [string, number][] {
-    return table.split('\n').slice(1).flatMap((line): [string, number][] => {
-        const fields = line.trim().split(/\s+/);
-        const [, local, , state] = fields;
-        if (state !== '0A') return []; // LISTEN
-        return [[fields[9]!, parseInt(local!.slice(local!.lastIndexOf(':') + 1), 16)]];
-    });
+    return table
+        .split('\n')
+        .slice(1)
+        .flatMap((line): [string, number][] => {
+            const fields = line.trim().split(/\s+/);
+            const [, local, , state] = fields;
+            if (state !== '0A') return []; // LISTEN
+            return [[fields[9]!, parseInt(local!.slice(local!.lastIndexOf(':') + 1), 16)]];
+        });
 }
 
 async function commandsFromProc(pids: number[]): Promise<[pid: number, command: string][]> {
-    return Promise.all(pids.map(async (pid): Promise<[number, string]> => {
-        const args = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
-        return [pid, args.replaceAll('\0', ' ').trim()];
-    }));
+    return Promise.all(
+        pids.map(async (pid): Promise<[number, string]> => {
+            const args = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
+            return [pid, args.replaceAll('\0', ' ').trim()];
+        }),
+    );
 }
 
 export async function commandsFromPs(pids: number[]): Promise<[pid: number, command: string][]> {
@@ -104,10 +115,13 @@ export async function commandsFromPs(pids: number[]): Promise<[pid: number, comm
 }
 
 async function processesFromPs(): Promise<ProcessInfo[]> {
-    return (await run('ps', ['-A', '-o', 'pid=,ppid=,pgid='])).split('\n').filter((line) => line.trim()).map((line) => {
-        const [pid, ppid, pgid] = line.trim().split(/\s+/).map(Number);
-        return { pid: pid!, ppid: ppid!, pgid: pgid! };
-    });
+    return (await run('ps', ['-A', '-o', 'pid=,ppid=,pgid=']))
+        .split('\n')
+        .filter((line) => line.trim())
+        .map((line) => {
+            const [pid, ppid, pgid] = line.trim().split(/\s+/).map(Number);
+            return { pid: pid!, ppid: ppid!, pgid: pgid! };
+        });
 }
 
 export async function portsFromLsof(pids: number[]): Promise<Map<number, number[]>> {
@@ -119,7 +133,7 @@ export function parseLsof(output: string): Map<number, number[]> {
     const ports = new Map<number, number[]>();
     let current: number[] = [];
     for (const line of output.split('\n')) {
-        if (line.startsWith('p')) ports.set(Number(line.slice(1)), current = []);
+        if (line.startsWith('p')) ports.set(Number(line.slice(1)), (current = []));
         const port = /^n.*:(\d+)$/.exec(line)?.[1];
         if (port) current.push(Number(port));
     }

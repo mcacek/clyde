@@ -31,7 +31,11 @@ export function SettingsView({ store, plugins, onClose, onQuit }: SettingsViewPr
         const { settings } = store.read();
         return [
             ...plugins.list().map(({ name, enabled, path, problem }): Row => ({
-                section: 'plugins', name, enabled, problem, description: path === undefined ? 'Built in' : shortenHome(path),
+                section: 'plugins',
+                name,
+                enabled,
+                problem,
+                description: path === undefined ? 'Built in' : shortenHome(path),
             })),
             // After the plugins, so turning one on or off does not move the selection.
             ...integrationsOf(plugins.active()).map((integration): Row => ({
@@ -70,25 +74,39 @@ export function SettingsView({ store, plugins, onClose, onQuit }: SettingsViewPr
     ]);
 
     const section = (title: string, name: Row['section']) => [
-        <text height={1} color="brightBlack">{title}</text>,
-        ...rows.map((row, i) => {
-            if (row.section !== name) return null;
-            const selected = i === selectedIndex;
-            const problem = row.name === loading ? undefined : row.problem;
-            return (
-                <row height={1}>
-                    <text width={2} color="cyan">{selected ? '›' : ' '}</text>
-                    <text width={5} color={row.enabled ? 'green' : 'brightBlack'}>{row.enabled ? 'on' : 'off'}</text>
-                    <text width={12} bold={selected}>{row.name}</text>
-                    <text flexGrow={1} color={problem ? 'yellow' : 'brightBlack'}>{problem ?? row.description}</text>
-                </row>
-            );
-        }).filter((row) => row !== null),
+        <text height={1} color="brightBlack">
+            {title}
+        </text>,
+        ...rows
+            .map((row, i) => {
+                if (row.section !== name) return null;
+                const selected = i === selectedIndex;
+                const problem = row.name === loading ? undefined : row.problem;
+                return (
+                    <row height={1}>
+                        <text width={2} color="cyan">
+                            {selected ? '›' : ' '}
+                        </text>
+                        <text width={5} color={row.enabled ? 'green' : 'brightBlack'}>
+                            {row.enabled ? 'on' : 'off'}
+                        </text>
+                        <text width={12} bold={selected}>
+                            {row.name}
+                        </text>
+                        <text flexGrow={1} color={problem ? 'yellow' : 'brightBlack'}>
+                            {problem ?? row.description}
+                        </text>
+                    </row>
+                );
+            })
+            .filter((row) => row !== null),
     ];
 
     return (
         <box flexGrow={1}>
-            <text bold color="cyan">Settings</text>
+            <text bold color="cyan">
+                Settings
+            </text>
             <box border="round" borderColor="brightBlack" flexGrow={1}>
                 {section('PLUGINS', 'plugins')}
                 <text height={1}> </text>
@@ -96,7 +114,7 @@ export function SettingsView({ store, plugins, onClose, onQuit }: SettingsViewPr
             </box>
             <text color="brightBlack">{`Applies from the next start. Saved in ${shortenHome(store.file)}`}</text>
             <text color="red">{error ?? store.read().problem ?? ' '}</text>
-            <text color="brightBlack">↑/↓ select  enter/space turn on or off  esc back  q quit</text>
+            <text color="brightBlack">{'↑/↓ select  enter/space turn on or off  esc back  q quit'}</text>
         </box>
     );
 }

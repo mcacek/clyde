@@ -56,7 +56,10 @@ export class ConfigFileEditor implements ProjectEditor {
     problems: readonly string[];
     private readonly file: string;
 
-    constructor(project: LoadedProject, private readonly supervisors: Record<Kind, Supervisor>) {
+    constructor(
+        project: LoadedProject,
+        private readonly supervisors: Record<Kind, Supervisor>,
+    ) {
         this.file = project.file;
         this.projectName = project.name;
         this.problems = project.problems;
@@ -99,20 +102,22 @@ export class ConfigFileEditor implements ProjectEditor {
         const renamed = original !== null && original !== name;
         if (renamed && this.isActive(kind, original)) throw new ConfigError(`Stop ${original} before renaming it`);
 
-        this.change(origin?.file ?? this.file, (json) => {
-            const section = json[kind] ?? {};
-            const existing = origin === null ? {} : requireEntry(section, origin.name);
-            const entry: Json = { ...existing, command: draft.command.trim() };
-            setOrDelete(entry, 'cwd', draft.cwd.trim() || undefined);
-            setOrDelete(entry, 'port', port === '' ? undefined : Number(port));
-            setOrDelete(entry, 'env', Object.keys(env).length === 0 ? undefined : env);
+        this.change(
+            origin?.file ?? this.file,
+            (json) => {
+                const section = json[kind] ?? {};
+                const existing = origin === null ? {} : requireEntry(section, origin.name);
+                const entry: Json = { ...existing, command: draft.command.trim() };
+                setOrDelete(entry, 'cwd', draft.cwd.trim() || undefined);
+                setOrDelete(entry, 'port', port === '' ? undefined : Number(port));
+                setOrDelete(entry, 'env', Object.keys(env).length === 0 ? undefined : env);
 
-            const entries = Object.entries(section);
-            if (origin === null) entries.push([localName, entry]);
-            json[kind] = Object.fromEntries(
-                entries.map(([key, value]) => (key === origin?.name ? [localName, entry] : [key, value])),
-            );
-        }, renamed ? () => this.supervisors[kind].renameStopped(original, name) : undefined);
+                const entries = Object.entries(section);
+                if (origin === null) entries.push([localName, entry]);
+                json[kind] = Object.fromEntries(entries.map(([key, value]) => (key === origin?.name ? [localName, entry] : [key, value])));
+            },
+            renamed ? () => this.supervisors[kind].renameStopped(original, name) : undefined,
+        );
         return name;
     }
 
@@ -124,14 +129,19 @@ export class ConfigFileEditor implements ProjectEditor {
             throw new ConfigError(`Cannot find where ${name} is defined. Fix the includes first`);
         }
         await this.supervisors[kind].stop(name);
-        if (origin) this.change(origin.file, (json) => { delete json[kind]?.[origin.name]; });
+        if (origin)
+            this.change(origin.file, (json) => {
+                delete json[kind]?.[origin.name];
+            });
         else this.reload(); // a leftover process whose entry is already gone
         this.supervisors[kind].forget(name);
     }
 
     renameProject(name: string): void {
         if (name.trim() === '') throw new ConfigError('Name is required');
-        this.change(this.file, (json) => { json.name = name.trim(); });
+        this.change(this.file, (json) => {
+            json.name = name.trim();
+        });
     }
 
     reload(): void {

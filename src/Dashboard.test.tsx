@@ -20,7 +20,10 @@ let screen: TestInstance;
 let log: string;
 const controller = {
     getStates: () => states,
-    subscribe: (fn: () => void) => { notify = fn; return () => {}; },
+    subscribe: (fn: () => void) => {
+        notify = fn;
+        return () => {};
+    },
     start: (name: string) => start(name),
     stop: (name: string) => stop(name),
     restart: (name: string) => restart(name),
@@ -35,9 +38,11 @@ const onQuit = vi.fn();
 const editor = {
     projectName: 'Shop',
     problems: [] as string[],
-    locate: vi.fn((_kind: string, name: string | null) => (name === 'web'
-        ? { file: '/web/clyde.json', baseDir: '/web', included: true }
-        : { file: '/shop/clyde.json', baseDir: '/shop', included: false })),
+    locate: vi.fn((_kind: string, name: string | null) =>
+        name === 'web'
+            ? { file: '/web/clyde.json', baseDir: '/web', included: true }
+            : { file: '/shop/clyde.json', baseDir: '/shop', included: false },
+    ),
     reload: vi.fn(),
     load: vi.fn((_kind: string, name: string): EntryDraft => ({ name, command: 'pnpm dev', cwd: './api', port: '3000', env: ['A=1'] })),
     save: vi.fn((_kind: string, _original: string | null, draft: EntryDraft) => draft.name),
@@ -58,7 +63,10 @@ beforeEach(() => {
     states[0]!.config.port = 3000;
     const services = {
         getStates: () => states,
-        subscribe: (fn: () => void) => { notify = fn; return () => {}; },
+        subscribe: (fn: () => void) => {
+            notify = fn;
+            return () => {};
+        },
         start,
         stop,
         restart,
@@ -67,7 +75,11 @@ beforeEach(() => {
     const now = Date.now();
     const scriptStates = [
         service('migrate', { lastRun: { startedAt: now - 70_000, finishedAt: now - 60_500, exitCode: 0 }, lastOutput: 'ok' }),
-        service('seed', { status: 'crashed', error: 'exit code 2', lastRun: { startedAt: now - 9_000, finishedAt: now - 8_500, exitCode: 2 } }),
+        service('seed', {
+            status: 'crashed',
+            error: 'exit code 2',
+            lastRun: { startedAt: now - 9_000, finishedAt: now - 8_500, exitCode: 2 },
+        }),
         service('backup', { status: 'running', pid: 7, startedAt: now - 3_000 }),
         service('lint'),
     ];
@@ -79,7 +91,18 @@ beforeEach(() => {
         stop: stopScript,
         readLog: () => 'script output\n',
     };
-    screen = render(<Dashboard services={services} scripts={scripts} editor={editor} problems={[]} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />, { width: 80, height: 24 });
+    screen = render(
+        <Dashboard
+            services={services}
+            scripts={scripts}
+            editor={editor}
+            problems={[]}
+            onOpenProjects={onOpenProjects}
+            onOpenSettings={() => {}}
+            onQuit={onQuit}
+        />,
+        { width: 80, height: 24 },
+    );
 });
 afterEach(() => screen.unmount());
 
@@ -182,7 +205,9 @@ describe('editing', () => {
     });
 
     it('keeps the form open and shows why saving failed', () => {
-        editor.save.mockImplementationOnce(() => { throw new Error('Name is required'); });
+        editor.save.mockImplementationOnce(() => {
+            throw new Error('Name is required');
+        });
         screen.fireKey('n');
         type('x');
         screen.fireKey('enter');
@@ -212,7 +237,9 @@ describe('editing', () => {
     });
 
     it('explains when a service cannot be edited, and when it needs a restart', async () => {
-        editor.load.mockImplementationOnce(() => { throw new Error('not in the config'); });
+        editor.load.mockImplementationOnce(() => {
+            throw new Error('not in the config');
+        });
         screen.fireKey('e');
         expect(line('not in the config')).toBeTruthy();
         screen.fireKey('l');
@@ -332,10 +359,23 @@ describe('next to the list on a wide terminal', () => {
     beforeEach(() => {
         screen.unmount();
         Object.assign(size, { cols: 120, rows: 24 });
-        const scripts = { ...controller, getStates: () => [service('seed'), service('lint')], readLog: (name: string) => `${name} output\n`, start: runScript };
+        const scripts = {
+            ...controller,
+            getStates: () => [service('seed'), service('lint')],
+            readLog: (name: string) => `${name} output\n`,
+            start: runScript,
+        };
         const services = { ...controller, readLog: (name: string) => (name === 'api' ? log : `${name} output\n`) };
         screen = render(
-            <Dashboard services={services} scripts={scripts} editor={editor} problems={[]} onOpenProjects={onOpenProjects} onOpenSettings={() => {}} onQuit={onQuit} />,
+            <Dashboard
+                services={services}
+                scripts={scripts}
+                editor={editor}
+                problems={[]}
+                onOpenProjects={onOpenProjects}
+                onOpenSettings={() => {}}
+                onQuit={onQuit}
+            />,
             { width: 120, height: 24 },
         );
     });
@@ -373,7 +413,10 @@ describe('next to the list on a wide terminal', () => {
         const words = Array.from({ length: 60 }, (_, i) => `word${i}`).join(' ');
         log = `${words}\n`;
         await screen.waitFor(() => expect(line('word59')).toBeTruthy());
-        const pane = screen.lastFrame().slice(3).map((row) => row.split('│')[3] ?? '');
+        const pane = screen
+            .lastFrame()
+            .slice(3)
+            .map((row) => row.split('│')[3] ?? '');
         expect(pane.join('').replace(/\s/g, '')).toContain(words.replaceAll(' ', ''));
     });
 

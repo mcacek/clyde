@@ -115,7 +115,7 @@ it('stops a running service before deleting it', async () => {
     const pid = state('api').pid!;
     await editor.remove('services', 'api');
     expect(names()).toEqual(['web']);
-    expect(() => process.kill(pid, 0)).toThrow();
+    expect(() => process.kill(pid, 0)).toThrow('ESRCH');
 });
 
 it('explains a missing directory', async () => {

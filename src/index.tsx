@@ -54,6 +54,9 @@ const exitCode = await render(<App workspace={workspace} cwd={process.cwd()} onQ
 
 // Processes deliberately outlive the UI; the next launch picks them up again.
 workspace.close();
-const running = workspace.projects().filter((p) => p.running > 0).map((p) => `${p.name} (${p.running})`);
+const running = workspace
+    .projects()
+    .filter((p) => p.running > 0)
+    .map((p) => `${p.name} (${p.running})`);
 if (running.length > 0) console.log(`Still running: ${running.join(', ')}. Reopen the dashboard to manage them.`);
 process.exit(exitCode);

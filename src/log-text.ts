@@ -5,11 +5,13 @@ const TAB = '    ';
 
 /** Turn raw process output into plain lines that are safe to draw in the UI. */
 export function toLines(raw: string): string[] {
-    const lines = stripVTControlCharacters(raw).split('\n').map((line) => {
-        // Progress bars redraw a line using \r; show only the latest version.
-        const latest = line.split('\r').filter(Boolean).at(-1) ?? '';
-        return latest.replaceAll('\t', TAB).replace(/[\x00-\x1f\x7f-\x9f]/g, '');
-    });
+    const lines = stripVTControlCharacters(raw)
+        .split('\n')
+        .map((line) => {
+            // Progress bars redraw a line using \r; show only the latest version.
+            const latest = line.split('\r').filter(Boolean).at(-1) ?? '';
+            return latest.replaceAll('\t', TAB).replace(/[\x00-\x1f\x7f-\x9f]/g, '');
+        });
     if (lines.at(-1) === '') lines.pop(); // trailing newline
     return lines;
 }

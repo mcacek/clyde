@@ -21,7 +21,9 @@ export function processIdentity(pid: number): string | undefined {
             return `${bootId()}:${fields[19]}`; // field 22: start time in ticks since boot
         }
         const out = execFileSync('ps', ['-o', 'stat=,lstart=', '-p', String(pid)], {
-            encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], env: { ...process.env, LC_ALL: 'C' },
+            encoding: 'utf8',
+            stdio: ['ignore', 'pipe', 'ignore'],
+            env: { ...process.env, LC_ALL: 'C' },
         }).trim();
         const [stat = '', ...started] = out.split(/\s+/);
         return stat === '' || stat.startsWith('Z') ? undefined : started.join(' ');

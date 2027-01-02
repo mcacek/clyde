@@ -17,7 +17,7 @@ afterEach(() => rmSync(dir, { recursive: true }));
 const plugin = (name: string, ...integrations: string[]): Plugin => ({
     name,
     apiVersion: 1,
-    integrations: integrations.map((it) => ({ name: it, description: '', environment: async () => undefined })),
+    integrations: integrations.map((id) => ({ name: id, description: '', environment: async () => undefined })),
 });
 const configure = (plugins: unknown, rest = {}) => writeFileSync(store.file, JSON.stringify({ plugins, ...rest }));
 /** A host for which the files are the given values, by path relative to the settings. */

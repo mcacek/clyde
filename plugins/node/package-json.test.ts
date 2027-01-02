@@ -32,9 +32,20 @@ it('reads the name, scripts and package manager', () => {
 });
 
 it('tells services from scripts', () => {
-    expect(detect({
-        dev: 'x', 'dev:api': 'x', 'web:dev': 'x', worker: 'x', 'css:watch': 'x', start: 'x', preview: 'x', 'build:dev': 'x', 'test:watch': 'x', seed: 'x',
-    })).toEqual({
+    expect(
+        detect({
+            dev: 'x',
+            'dev:api': 'x',
+            'web:dev': 'x',
+            worker: 'x',
+            'css:watch': 'x',
+            start: 'x',
+            preview: 'x',
+            'build:dev': 'x',
+            'test:watch': 'x',
+            seed: 'x',
+        }),
+    ).toEqual({
         services: ['dev', 'dev:api', 'web:dev', 'worker', 'css:watch'],
         scripts: ['start', 'preview', 'build:dev', 'test:watch', 'seed'],
     });
@@ -43,7 +54,8 @@ it('tells services from scripts', () => {
 
 it('leaves out hooks and unusable scripts', () => {
     expect(detect({ postinstall: 'x', predev: 'x', dev: 'x', postgres: 'x', empty: '', number: 1 })).toEqual({
-        services: ['dev'], scripts: ['postgres'],
+        services: ['dev'],
+        scripts: ['postgres'],
     });
 });
 
@@ -61,7 +73,11 @@ it.each([
 });
 
 it.each([
-    ['pnpm-lock.yaml', 'pnpm'], ['yarn.lock', 'yarn'], ['bun.lock', 'bun'], ['package-lock.json', 'npm'], ['none', 'npm'],
+    ['pnpm-lock.yaml', 'pnpm'],
+    ['yarn.lock', 'yarn'],
+    ['bun.lock', 'bun'],
+    ['package-lock.json', 'npm'],
+    ['none', 'npm'],
 ])('with %s uses %s, also from a workspace package', (lockfile, manager) => {
     writeFileSync(join(dir, lockfile), '');
     const web = join(dir, 'packages', 'web');

@@ -7,7 +7,11 @@ import { createConfig, loadProject, missingConfig, parseProject } from './config
 describe('parseProject', () => {
     it('applies defaults and resolves cwd against the config directory', () => {
         const project = parseProject(
-            { name: 'Shop', services: { api: { command: 'run-api', cwd: 'api', port: 3000 }, worker: { command: 'w' } }, scripts: { seed: { command: 's' } } },
+            {
+                name: 'Shop',
+                services: { api: { command: 'run-api', cwd: 'api', port: 3000 }, worker: { command: 'w' } },
+                scripts: { seed: { command: 's' } },
+            },
             '/projects/shop',
         );
         expect(project).toEqual({
@@ -39,7 +43,9 @@ it('needs neither a name nor services', () => {
 
 describe('loadProject', () => {
     let dir: string;
-    beforeEach(() => { dir = mkdtempSync(join(tmpdir(), 'clyde-')); });
+    beforeEach(() => {
+        dir = mkdtempSync(join(tmpdir(), 'clyde-'));
+    });
     afterEach(() => rmSync(dir, { recursive: true }));
 
     it('accepts a directory or a file path', () => {
@@ -76,7 +82,9 @@ describe('loadProject', () => {
 
 describe('include', () => {
     let dir: string;
-    beforeEach(() => { dir = realpathSync(mkdtempSync(join(tmpdir(), 'clyde-'))); });
+    beforeEach(() => {
+        dir = realpathSync(mkdtempSync(join(tmpdir(), 'clyde-')));
+    });
     afterEach(() => {
         vi.unstubAllEnvs();
         rmSync(dir, { recursive: true });
@@ -98,7 +106,9 @@ describe('include', () => {
         const project = load(['./api', { path: 'web/clyde.json' }], { services: { dev: { command: 'own' } } });
         expect(project.problems).toEqual([]);
         expect(project.services.map((s) => [s.name, s.cwd])).toEqual([
-            ['dev', dir], ['api/dev', join(dir, 'api/src')], ['front/dev', join(dir, 'web/src')],
+            ['dev', dir],
+            ['api/dev', join(dir, 'api/src')],
+            ['front/dev', join(dir, 'web/src')],
         ]);
         expect(project.scripts.map((s) => s.name)).toEqual(['api/seed', 'front/seed']);
         expect(project.origins.services.get('front/dev')).toEqual({ file: join(dir, 'web/clyde.json'), name: 'dev', prefix: 'front' });

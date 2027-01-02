@@ -40,16 +40,18 @@ export class PluginHost {
     /** Load what is turned on and not loaded yet. Failures end up in `list` and `problems`, so this never throws. */
     async load(): Promise<void> {
         const { settings } = this.settings.read();
-        await Promise.all(this.external(settings).map(async ({ name, path, enabled, key }) => {
-            const before = this.loaded.get(key);
-            if (!enabled || path === undefined || (before && 'plugin' in before)) return;
-            try {
-                this.loaded.set(key, { plugin: await this.loadPlugin(name, path) });
-            } catch (err) {
-                const message = err instanceof Error ? err.message : String(err);
-                this.loaded.set(key, { problem: message.replace(/\s*\n\s*/g, ' ') });
-            }
-        }));
+        await Promise.all(
+            this.external(settings).map(async ({ name, path, enabled, key }) => {
+                const before = this.loaded.get(key);
+                if (!enabled || path === undefined || (before && 'plugin' in before)) return;
+                try {
+                    this.loaded.set(key, { plugin: await this.loadPlugin(name, path) });
+                } catch (err) {
+                    const message = err instanceof Error ? err.message : String(err);
+                    this.loaded.set(key, { problem: message.replace(/\s*\n\s*/g, ' ') });
+                }
+            }),
+        );
     }
 
     /** Every known plugin, those of clyde first. */
@@ -133,11 +135,14 @@ let apiProvided = false;
 
 /** Import a plugin's file, or the entry file of its folder. */
 async function importFile(path: string): Promise<unknown> {
-    if (!apiProvided && typeof Bun !== 'undefined') { // the tests run on Node
+    if (!apiProvided && typeof Bun !== 'undefined') {
+        // the tests run on Node
         // Plugins live anywhere on disk, where `clyde/plugin` could not be found otherwise.
         Bun.plugin({
             name: 'clyde',
-            setup: (build) => { build.module('clyde/plugin', () => ({ exports: { ...pluginApi }, loader: 'object' })); },
+            setup: (build) => {
+                build.module('clyde/plugin', () => ({ exports: { ...pluginApi }, loader: 'object' }));
+            },
         });
         apiProvided = true;
     }

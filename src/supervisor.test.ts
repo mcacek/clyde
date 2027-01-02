@@ -101,10 +101,7 @@ describe('Supervisor', () => {
     it('stays in starting until the port accepts connections', async () => {
         const port = await listen();
         await closeServer();
-        setup(
-            `sleep 0.5; exec "${process.execPath}" -e "require('net').createServer().listen(${port}, '127.0.0.1')"`,
-            { port },
-        );
+        setup(`sleep 0.5; exec "${process.execPath}" -e "require('net').createServer().listen(${port}, '127.0.0.1')"`, { port });
         const started = supervisor.start('svc');
         await until(() => expect(state().pid).toBeDefined());
         expect(state().status).toBe('starting');
@@ -206,13 +203,15 @@ describe('integrations', () => {
         return supervisor.start('svc');
     };
 
-    it('sets up the environment, which the service\'s own settings override', async () => {
+    it("sets up the environment, which the service's own settings override", async () => {
         await start('echo "$TOOL $GREETING"; sleep 60', async ({ cwd }) => ({ TOOL: cwd, GREETING: 'tool' }));
         await until(() => expect(supervisor.readLog('svc')).toBe(`${dir} hi\n`));
     });
 
     it('does not launch when an integration fails', async () => {
-        await start('echo ran', async () => { throw new Error('version not installed'); });
+        await start('echo ran', async () => {
+            throw new Error('version not installed');
+        });
         expect(state()).toMatchObject({ status: 'crashed', error: 'tool: version not installed', pid: undefined });
         expect(supervisor.readLog('svc')).toBe('');
     });

@@ -12,13 +12,16 @@ export const fnm: Integration = {
     async environment(context) {
         // Without a version file fnm would switch to its default version.
         const { cwd, env } = context;
-        const pinned = findUp(cwd, ['.node-version', '.nvmrc'])
-            ?? (env.FNM_RESOLVE_ENGINES === 'true' ? findUp(cwd, ['package.json'], hasNodeEngine) : undefined);
+        const pinned =
+            findUp(cwd, ['.node-version', '.nvmrc']) ??
+            (env.FNM_RESOLVE_ENGINES === 'true' ? findUp(cwd, ['package.json'], hasNodeEngine) : undefined);
         if (!pinned) return undefined;
 
-        const path = await runTool('fnm', [
-            'exec', '--version-file-strategy=recursive', '--log-level=error', '--', 'sh', '-c', 'printf %s "$PATH"',
-        ], context);
+        const path = await runTool(
+            'fnm',
+            ['exec', '--version-file-strategy=recursive', '--log-level=error', '--', 'sh', '-c', 'printf %s "$PATH"'],
+            context,
+        );
         return path ? { PATH: path } : undefined;
     },
 };

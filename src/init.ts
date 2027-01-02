@@ -11,7 +11,7 @@ export async function initConfig(path: string, plugins?: readonly Plugin[]): Pro
     const file = join(dir, CONFIG_FILENAME);
     if (existsSync(file)) throw new ConfigError(`${file} already exists`);
 
-    const detected = plugins && await detectProject(plugins, dir);
+    const detected = plugins && (await detectProject(plugins, dir));
     createConfig(file, detected);
 
     const lines = [`Created ${file}`];
