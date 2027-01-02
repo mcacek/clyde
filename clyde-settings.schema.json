@@ -10,6 +10,33 @@
             "description": "The JSON Schema that editors use for completion and validation.",
             "type": "string"
         },
+        "plugins": {
+            "description": "Support for technologies. Plugins run with your full permissions, so only add those you trust.",
+            "type": "object",
+            "additionalProperties": {
+                "type": "object",
+                "required": ["path"],
+                "additionalProperties": false,
+                "properties": {
+                    "path": {
+                        "description": "The plugin's file or folder. Relative to this file, or starting with ~ for your home folder.",
+                        "type": "string",
+                        "pattern": "\\S"
+                    },
+                    "enabled": { "$ref": "#/definitions/pluginEnabled" }
+                }
+            },
+            "properties": {
+                "node": {
+                    "description": "Built in. Detects package.json scripts, and has the fnm and nvm integrations.",
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                        "enabled": { "$ref": "#/definitions/pluginEnabled" }
+                    }
+                }
+            }
+        },
         "integrations": {
             "description": "Support for tools that normally work through a shell hook.",
             "type": "object",
@@ -27,6 +54,11 @@
         }
     },
     "definitions": {
+        "pluginEnabled": {
+            "description": "Whether clyde uses this plugin. One that is turned off is not loaded.",
+            "type": "boolean",
+            "default": true
+        },
         "integration": {
             "type": "object",
             "additionalProperties": false,

@@ -17,7 +17,8 @@ async function openInitialProject(): Promise<void> {
         process.exit(0);
     }
     if (command.type === 'init') {
-        console.log(await initConfig(command.path, command.detect ? workspace.plugins : undefined));
+        if (command.detect) await loadPlugins();
+        console.log(await initConfig(command.path, command.detect ? workspace.plugins.active() : undefined));
         process.exit(0);
     }
     const path = command.path ?? '.';
@@ -30,8 +31,15 @@ async function openInitialProject(): Promise<void> {
     workspace.open(path);
 }
 
+/** For commands without a dashboard to show the problems in. */
+async function loadPlugins(): Promise<void> {
+    await workspace.plugins.load();
+    for (const problem of workspace.plugins.problems()) console.error(`Warning: ${problem}`);
+}
+
 try {
     await openInitialProject();
+    await workspace.plugins.load();
 } catch (err) {
     console.error((err as Error).message);
     process.exit(1);

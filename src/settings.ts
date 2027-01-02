@@ -10,6 +10,8 @@ export const SETTINGS_SCHEMA_URL = 'https://raw.githubusercontent.com/mcacek/cly
 export interface Settings {
     /** By name. An integration that is not listed is enabled. */
     integrations: Record<string, { enabled: boolean }>;
+    /** By name. The path is for plugins that do not ship with clyde. */
+    plugins: Record<string, { enabled: boolean; path?: string }>;
 }
 
 type Json = Record<string, unknown>;
@@ -35,10 +37,10 @@ export class SettingsStore {
     }
 
     /** Throws when the file is broken, rather than replace what the user wrote. */
-    setIntegrationEnabled(name: string, enabled: boolean): void {
+    setEnabled(section: 'plugins' | 'integrations', name: string, enabled: boolean): void {
         const { json, indent } = this.load();
-        const integrations = (json.integrations ?? {}) as Record<string, Json>;
-        this.write({ ...json, integrations: { ...integrations, [name]: { ...integrations[name], enabled } } }, indent);
+        const entries = (json[section] ?? {}) as Record<string, Json>;
+        this.write({ ...json, [section]: { ...entries, [name]: { ...entries[name], enabled } } }, indent);
     }
 
     private load(): { json: Json; settings: Settings; indent: string } {
@@ -67,13 +69,24 @@ export class SettingsStore {
 }
 
 function parseSettings(json: Json): Settings {
-    const integrations: Settings['integrations'] = {};
-    for (const [name, value] of Object.entries(asObject(json.integrations ?? {}, 'integrations'))) {
-        const { enabled = true } = asObject(value, `integrations.${name}`);
-        if (typeof enabled !== 'boolean') throw new ConfigError(`integrations.${name}.enabled must be true or false`);
-        integrations[name] = { enabled };
+    const settings: Settings = { integrations: {}, plugins: {} };
+    for (const [name, { enabled }] of parseEntries(json, 'integrations')) settings.integrations[name] = { enabled };
+    for (const [name, { enabled, path }] of parseEntries(json, 'plugins')) {
+        if (path !== undefined && (typeof path !== 'string' || path.trim() === '')) {
+            throw new ConfigError(`plugins.${name}.path must be a non-empty string`);
+        }
+        settings.plugins[name] = { enabled, path };
     }
-    return { integrations };
+    return settings;
+}
+
+function parseEntries(json: Json, section: string): [string, Json & { enabled: boolean }][] {
+    return Object.entries(asObject(json[section] ?? {}, section)).map(([name, value]) => {
+        const entry = asObject(value, `${section}.${name}`);
+        const { enabled = true } = entry;
+        if (typeof enabled !== 'boolean') throw new ConfigError(`${section}.${name}.enabled must be true or false`);
+        return [name, { ...entry, enabled }];
+    });
 }
 
 function asObject(value: unknown, at: string): Json {

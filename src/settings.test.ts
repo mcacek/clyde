@@ -36,9 +36,9 @@ it('follows XDG_CONFIG_HOME', () => {
 });
 
 it('uses the defaults without a file, and creates it on the first change', () => {
-    expect(store.read()).toEqual({ settings: { integrations: {} } });
+    expect(store.read()).toEqual({ settings: { integrations: {}, plugins: {} } });
     expect(existsSync(file)).toBe(false);
-    store.setIntegrationEnabled('fnm', false);
+    store.setEnabled('integrations', 'fnm', false);
     expect(json()).toEqual({ $schema: SETTINGS_SCHEMA_URL, integrations: { fnm: { enabled: false } } });
     expect(matchesSchema(json())).toBe(true);
     expect(new SettingsStore(file).read().settings.integrations.fnm).toEqual({ enabled: false });
@@ -50,7 +50,7 @@ it('keeps unknown keys, the indentation and a symlink', () => {
     writeFileSync(real, '{\n  "later": 1,\n  "integrations": { "fnm": { "x": 2 }, "other": {} }\n}');
     rmSync(file);
     symlinkSync(real, file);
-    store.setIntegrationEnabled('fnm', false);
+    store.setEnabled('integrations', 'fnm', false);
     expect(json()).toEqual({ later: 1, integrations: { fnm: { x: 2, enabled: false }, other: {} } });
     expect(readFileSync(real, 'utf8')).toContain('\n  "later"');
     expect(lstatSync(file).isSymbolicLink()).toBe(true);
@@ -59,21 +59,26 @@ it('keeps unknown keys, the indentation and a symlink', () => {
 it.each([
     ['{', 'settings.json: '],
     ['[]', 'the file must be an object'],
+    ['{ "plugins": { "py": { "path": 1 } } }', 'plugins.py.path must be a non-empty string'],
+    ['{ "plugins": { "py": "x" } }', 'plugins.py must be an object'],
     ['{ "integrations": [] }', 'integrations must be an object'],
     ['{ "integrations": { "fnm": true } }', 'integrations.fnm must be an object'],
     ['{ "integrations": { "fnm": { "enabled": "no" } } }', 'integrations.fnm.enabled must be true or false'],
 ])('falls back to the defaults for %s, and never overwrites it', (text, message) => {
     write(text);
-    expect(store.read().settings).toEqual({ integrations: {} });
+    expect(store.read().settings).toEqual({ integrations: {}, plugins: {} });
     expect(store.read().problem).toContain(message);
-    expect(() => store.setIntegrationEnabled('fnm', false)).toThrow(message);
+    expect(() => store.setEnabled('integrations', 'fnm', false)).toThrow(message);
     expect(readFileSync(file, 'utf8')).toBe(text);
 });
 
-it('has a schema that suggests the built-in integrations and allows others', () => {
+it('has a schema that suggests the built-in plugins and integrations and allows others', () => {
     expect(Object.keys(schema.properties.integrations.properties)).toEqual(integrationsOf(BUILTIN_PLUGINS).map((i) => i.name));
     expect(schema.$id).toBe(SETTINGS_SCHEMA_URL);
     expect(matchesSchema({ integrations: { fnm: { enabled: 'no' } } })).toBe(false);
+    expect(Object.keys(schema.properties.plugins.properties)).toEqual(BUILTIN_PLUGINS.map((p) => p.name));
+    expect(matchesSchema({ plugins: { node: { enabled: false }, python: { path: '~/python' } } })).toBe(true);
+    expect(matchesSchema({ plugins: { python: { enabled: true } } })).toBe(false); // no path
     expect(matchesSchema({ integrations: { venv: { enabled: false } } })).toBe(true);
     expect(matchesSchema({ integrations: { venv: { enabled: 'no' } } })).toBe(false);
 });
