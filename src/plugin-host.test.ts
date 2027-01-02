@@ -37,7 +37,7 @@ it('uses the built-in plugins, then those in the settings', async () => {
 
 it('does not load a plugin until it is turned on, and loads it once', async () => {
     configure({ node: { enabled: false }, a: { path: 'a', enabled: false } });
-    const { plugins, load } = host({ a: plugin('a', 'x') });
+    const { plugins, load } = host({ a: { ...plugin('a', 'x'), toolProcesses: [/tool/] } });
     await plugins.load();
     expect(load).not.toHaveBeenCalled();
     expect(plugins.active()).toEqual([]);
@@ -46,11 +46,13 @@ it('does not load a plugin until it is turned on, and loads it once', async () =
     await plugins.load();
     await plugins.load();
     expect(load).toHaveBeenCalledTimes(1);
+    expect(plugins.toolProcesses()).toEqual([/tool/]);
     expect(plugins.active().map((p) => p.name)).toEqual(['a']);
 
     store.setEnabled('integrations', 'x', false);
     expect(plugins.activeIntegrations()).toEqual([]);
     store.setEnabled('plugins', 'a', false);
+    expect(plugins.toolProcesses()).toEqual([]);
     expect(plugins.active()).toEqual([]);
 });
 
@@ -64,6 +66,7 @@ it.each([
     [{ name: 'a', apiVersion: 1, integrations: [{}] }, 'each integration needs a name'],
     [{ name: 'a', apiVersion: 1, integrations: [{ name: 'x', environment }] }, 'integration x needs a description'],
     [{ name: 'a', apiVersion: 1, integrations: [{ name: 'x', description: '' }] }, 'integration x needs an environment function'],
+    [{ name: 'a', apiVersion: 1, toolProcesses: ['tool'] }, 'toolProcesses must be a list of regular expressions'],
     [plugin('a', 'x', 'x'), 'it has two integrations named x'],
     [plugin('a', 'fnm'), 'node already has an integration named fnm'],
 ])('leaves out a faulty plugin and says why: %j', async (value, problem) => {

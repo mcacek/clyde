@@ -10,13 +10,21 @@ interface ProcessInfo {
 /**
  * The TCP ports that processes listen on, ascending, by process group. Includes
  * descendants that moved to a group of their own. Groups without ports are left
- * out. Servers in a container are not found, as they are not our processes.
+ * out. Servers in a container are not found, as they are not our processes. Nor
+ * are the ports of a process whose command line matches one of `ignored`.
  */
-export async function listeningPorts(groups: number[]): Promise<Map<number, number[]>> {
+export async function listeningPorts(groups: number[], ignored: readonly RegExp[] = []): Promise<Map<number, number[]>> {
     const linux = process.platform === 'linux';
     const owners = findOwners(await (linux ? processesFromProc() : processesFromPs()), new Set(groups));
     const pids = [...owners.keys()];
     const byPid = pids.length === 0 ? new Map<number, number[]>() : await (linux ? portsFromProc(pids) : portsFromLsof(pids));
+
+    if (ignored.length > 0) {
+        const listening = [...byPid].filter(([, ports]) => ports.length > 0).map(([pid]) => pid);
+        for (const [pid, command] of await (linux ? commandsFromProc(listening) : commandsFromPs(listening))) {
+            if (ignored.some((pattern) => command.search(pattern) !== -1)) byPid.delete(pid); // unlike `test`, `search` has no state
+        }
+    }
 
     const found = new Map<number, Set<number>>();
     for (const [pid, ports] of byPid) {
@@ -76,6 +84,22 @@ export function parseProcNet(table: string): [string, number][] {
         const [, local, , state] = fields;
         if (state !== '0A') return []; // LISTEN
         return [[fields[9]!, parseInt(local!.slice(local!.lastIndexOf(':') + 1), 16)]];
+    });
+}
+
+async function commandsFromProc(pids: number[]): Promise<[pid: number, command: string][]> {
+    return Promise.all(pids.map(async (pid): Promise<[number, string]> => {
+        const args = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
+        return [pid, args.replaceAll('\0', ' ').trim()];
+    }));
+}
+
+export async function commandsFromPs(pids: number[]): Promise<[pid: number, command: string][]> {
+    if (pids.length === 0) return [];
+    const lines = (await run('ps', ['-ww', '-o', 'pid=,args=', '-p', pids.join(',')])).split('\n');
+    return lines.flatMap((line): [number, string][] => {
+        const [, pid, command] = /^\s*(\d+)\s+(.*)$/.exec(line) ?? [];
+        return pid ? [[Number(pid), command!]] : [];
     });
 }
 
