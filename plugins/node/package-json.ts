@@ -35,8 +35,9 @@ export function detectPackageJson(dir: string): Detected | undefined {
     if (!isObject(json)) throw new Error(`${file} must contain an object`);
 
     const commands = new Map(
-        Object.entries(isObject(json.scripts) ? json.scripts : {})
-            .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== ''),
+        Object.entries(isObject(json.scripts) ? json.scripts : {}).filter(
+            (entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1].trim() !== '',
+        ),
     );
     const names = [...commands.keys()].filter((name) => !isHook(name, commands));
     const hasDevServer = names.some((name) => ['dev', 'develop'].includes(name.split(':')[0]!));

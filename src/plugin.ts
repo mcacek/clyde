@@ -97,9 +97,17 @@ export function runTool(command: string, args: string[], { cwd, env }: LaunchCon
         const options = { cwd, env: env as NodeJS.ProcessEnv, timeout: TOOL_TIMEOUT_MS };
         execFile(command, args, options, (err, stdout, stderr) => {
             if (!err) resolve(stdout);
-            else if (err.code as unknown === 'ENOENT') resolve(undefined);
+            else if ((err.code as unknown) === 'ENOENT') resolve(undefined);
             else if (err.killed) reject(new Error(`no answer after ${TOOL_TIMEOUT_MS / 1000} seconds`));
-            else reject(new Error(stripVTControlCharacters(stderr).trim().replace(/^error:\s*/i, '').replace(/\s*\n\s*/g, ' ') || err.message));
+            else
+                reject(
+                    new Error(
+                        stripVTControlCharacters(stderr)
+                            .trim()
+                            .replace(/^error:\s*/i, '')
+                            .replace(/\s*\n\s*/g, ' ') || err.message,
+                    ),
+                );
         });
     });
 }

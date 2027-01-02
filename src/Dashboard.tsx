@@ -11,17 +11,25 @@ import type { ServiceController, ServiceState } from './supervisor';
 
 const SERVICE_COLUMNS: Column[] = [
     { title: 'PORT', width: 6, value: formatPort },
-    { title: 'PID', width: 8, aboveLog: true, value: (s) => (s.startedAt === undefined ? '-' : s.pid ?? '-') },
+    { title: 'PID', width: 8, aboveLog: true, value: (s) => (s.startedAt === undefined ? '-' : (s.pid ?? '-')) },
     { title: 'UPTIME', width: 8, aboveLog: true, value: (s, now) => (s.startedAt === undefined ? '-' : formatDuration(now - s.startedAt)) },
 ];
 const SCRIPT_COLUMNS: Column[] = [
     {
-        title: 'TOOK', width: 8, aboveLog: true, value: ({ startedAt, lastRun }, now) => {
+        title: 'TOOK',
+        width: 8,
+        aboveLog: true,
+        value: ({ startedAt, lastRun }, now) => {
             if (startedAt !== undefined) return formatDuration(now - startedAt);
             return lastRun ? formatDuration(lastRun.finishedAt - lastRun.startedAt) : '-';
         },
     },
-    { title: 'FINISHED', width: 12, aboveLog: true, value: ({ lastRun }, now) => (lastRun ? `${formatDuration(now - lastRun.finishedAt)} ago` : '-') },
+    {
+        title: 'FINISHED',
+        width: 12,
+        aboveLog: true,
+        value: ({ lastRun }, now) => (lastRun ? `${formatDuration(now - lastRun.finishedAt)} ago` : '-'),
+    },
 ];
 
 export interface DashboardProps {
@@ -66,14 +74,16 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
         setNotice(undefined);
         setView(next);
     };
-    const openFor = (next: (name: string) => View) => ({ config: { name } }: ServiceState) => {
-        select(name);
-        try {
-            open(next(name));
-        } catch (err) {
-            setNotice((err as Error).message);
-        }
-    };
+    const openFor =
+        (next: (name: string) => View) =>
+        ({ config: { name } }: ServiceState) => {
+            select(name);
+            try {
+                open(next(name));
+            } catch (err) {
+                setNotice((err as Error).message);
+            }
+        };
     const openLogs = openFor((name) => ({ type: 'logs', name }));
     const toggle = ({ config: { name }, status: current }: ServiceState) => {
         void (current === 'running' || current === 'starting' ? controller.stop(name) : controller.start(name));
@@ -94,8 +104,11 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
                 fields={entryFields(kind, draft, location.baseDir)}
                 onSubmit={(values) => {
                     const name = editor.save(kind, original, {
-                        name: values.name![0]!, command: values.command![0]!, cwd: values.cwd![0]!,
-                        port: values.port?.[0] ?? '', env: values.env!,
+                        name: values.name![0]!,
+                        command: values.command![0]!,
+                        cwd: values.cwd![0]!,
+                        port: values.port?.[0] ?? '',
+                        env: values.env!,
                     });
                     select(name);
                     showList();
@@ -126,10 +139,10 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
                 lines={[
                     ...(location?.included
                         ? [
-                            'This deletes its log and removes it from an included file,',
-                            'for every project using it:',
-                            shortenHome(location.file),
-                        ]
+                              'This deletes its log and removes it from an included file,',
+                              'for every project using it:',
+                              shortenHome(location.file),
+                          ]
                         : ['This removes it from the config file and deletes its log.']),
                     ...(active ? ['It is running and will be stopped first.'] : []),
                 ]}
@@ -162,7 +175,10 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
         status,
         notice,
         problems: [...problems, ...editor.problems],
-        initialIndex: Math.max(0, states.findIndex((s) => s.config.name === selected[kind])),
+        initialIndex: Math.max(
+            0,
+            states.findIndex((s) => s.config.name === selected[kind]),
+        ),
     };
     const entryKeys = {
         s: toggle,
@@ -177,10 +193,14 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
     };
     const keys = [
         {
-            key: 'n', action: () => open({
-                type: 'edit', original: null, location: editor.locate(kind, null),
-                draft: { name: '', command: '', cwd: '', port: '', env: [] },
-            }),
+            key: 'n',
+            action: () =>
+                open({
+                    type: 'edit',
+                    original: null,
+                    location: editor.locate(kind, null),
+                    draft: { name: '', command: '', cwd: '', port: '', env: [] },
+                }),
         },
         { key: 'p', action: () => open({ type: 'project' }) },
         { key: 'o', action: onOpenProjects },
@@ -242,14 +262,22 @@ function entryFields(kind: Kind, draft: EntryDraft, baseDir: string): FormField[
     return [
         { id: 'name', label: 'Name', values: [draft.name] },
         {
-            id: 'command', label: 'Command', values: [draft.command],
+            id: 'command',
+            label: 'Command',
+            values: [draft.command],
             hint: isScript ? 'Shell command. It cannot ask for input' : 'Shell command that keeps running in the foreground',
         },
         { id: 'cwd', label: 'Directory', values: [draft.cwd], hint: `Optional, relative to ${baseDir}` },
-        ...(isScript ? [] : [{
-            id: 'port', label: 'Port', values: [draft.port],
-            hint: 'Optional. The service counts as running once this port accepts connections',
-        }]),
+        ...(isScript
+            ? []
+            : [
+                  {
+                      id: 'port',
+                      label: 'Port',
+                      values: [draft.port],
+                      hint: 'Optional. The service counts as running once this port accepts connections',
+                  },
+              ]),
         { id: 'env', label: 'Env', values: draft.env, repeat: true, hint: 'Optional KEY=value, one per row. Clear a row to remove it' },
     ];
 }

@@ -64,9 +64,10 @@ export function ProcessList(props: ProcessListProps) {
     const move = (delta: number) => setSelectedIndex((i) => (Math.min(i, last) + delta + last + 1) % (last + 1));
     const jump = (delta: number) => setSelectedIndex((i) => Math.max(0, Math.min(last, Math.min(i, last) + delta)));
 
-    const problems = props.problems.length > MAX_PROBLEMS
-        ? [...props.problems.slice(0, MAX_PROBLEMS - 1), `${props.problems.length - MAX_PROBLEMS + 1} more problems`]
-        : props.problems;
+    const problems =
+        props.problems.length > MAX_PROBLEMS
+            ? [...props.problems.slice(0, MAX_PROBLEMS - 1), `${props.problems.length - MAX_PROBLEMS + 1} more problems`]
+            : props.problems;
     const size = useTerminalSize();
     const cols = size.cols || 80;
     const visibleRows = Math.max(1, (size.rows || 24) - CHROME_ROWS - problems.length);
@@ -81,7 +82,12 @@ export function ProcessList(props: ProcessListProps) {
         { key: 'pagedown', action: () => (split ? log.scrollBy(visibleRows) : jump(visibleRows)) },
         { key: 'home', action: () => (split ? log.toStart() : jump(-states.length)) },
         { key: 'end', action: () => (split ? log.toEnd() : jump(states.length)) },
-        ...Object.entries(props.entryKeys).map(([key, act]) => ({ key, action: () => { if (current) act(current); } })),
+        ...Object.entries(props.entryKeys).map(([key, act]) => ({
+            key,
+            action: () => {
+                if (current) act(current);
+            },
+        })),
         ...props.keys,
         { key: 'tab', action: () => props.onSwitchTab(current) },
     ]);
@@ -96,20 +102,38 @@ export function ProcessList(props: ProcessListProps) {
             <row height={1}>
                 <text width={1}> </text>
                 <text width={1}> </text>
-                <text flexGrow={1} color="brightBlack">{props.nameTitle}</text>
-                <text width={STATUS_WIDTH} color="brightBlack">STATUS</text>
-                {columns.map(({ title, width }) => <text width={width} color="brightBlack">{title}</text>)}
+                <text flexGrow={1} color="brightBlack">
+                    {props.nameTitle}
+                </text>
+                <text width={STATUS_WIDTH} color="brightBlack">
+                    STATUS
+                </text>
+                {columns.map(({ title, width }) => (
+                    <text width={width} color="brightBlack">
+                        {title}
+                    </text>
+                ))}
             </row>
             {states.slice(firstRow, firstRow + visibleRows).map((state, i) => {
                 const selected = firstRow + i === selectedIndex;
                 const { icon, color, label } = props.status(state);
                 return (
                     <row height={1}>
-                        <text width={1} color="cyan">{selected ? '›' : ' '}</text>
-                        <text width={1} color={color}>{icon}</text>
-                        <text flexGrow={1} bold={selected}>{state.config.name}</text>
-                        <text width={STATUS_WIDTH} color={color}>{label}</text>
-                        {columns.map(({ width, value }) => <text width={width}>{value(state, now)}</text>)}
+                        <text width={1} color="cyan">
+                            {selected ? '›' : ' '}
+                        </text>
+                        <text width={1} color={color}>
+                            {icon}
+                        </text>
+                        <text flexGrow={1} bold={selected}>
+                            {state.config.name}
+                        </text>
+                        <text width={STATUS_WIDTH} color={color}>
+                            {label}
+                        </text>
+                        {columns.map(({ width, value }) => (
+                            <text width={width}>{value(state, now)}</text>
+                        ))}
                     </row>
                 );
             })}
@@ -120,33 +144,51 @@ export function ProcessList(props: ProcessListProps) {
     return (
         <box flexGrow={1}>
             <row height={1} gap={2}>
-                <text bold color="cyan" flexGrow={1}>{props.projectName}</text>
+                <text bold color="cyan" flexGrow={1}>
+                    {props.projectName}
+                </text>
                 {props.tabs.map(({ label, active }) => (
                     <text width={label.length + 2} bold={active} color={active ? 'cyan' : 'brightBlack'}>
                         {active ? `[${label}]` : ` ${label} `}
                     </text>
                 ))}
-                <text width={24} align="right">{props.summary}</text>
+                <text width={24} align="right">
+                    {props.summary}
+                </text>
             </row>
             {split ? (
                 <row flexGrow={1} gap={0}>
                     {list}
                     <box border="round" borderColor="brightBlack" width={cols - listWidth}>
                         <row height={1} gap={2}>
-                            <text bold color="cyan" flexGrow={1}>{current ? `${current.config.name} log` : 'Log'}</text>
-                            {current ? logColumns.map(({ title, value }) => {
-                                const text = `${title} ${value(current, now)}`;
-                                return <text width={text.length} color="brightBlack">{text}</text>;
-                            }) : null}
+                            <text bold color="cyan" flexGrow={1}>
+                                {current ? `${current.config.name} log` : 'Log'}
+                            </text>
+                            {current
+                                ? logColumns.map(({ title, value }) => {
+                                      const text = `${title} ${value(current, now)}`;
+                                      return (
+                                          <text width={text.length} color="brightBlack">
+                                              {text}
+                                          </text>
+                                      );
+                                  })
+                                : null}
                             <FollowLabel paused={log.paused} />
                         </row>
-                        {log.visible.length === 0
-                            ? <text color="brightBlack">{current ? 'No output yet' : ' '}</text>
-                            : log.visible.map((row) => <text height={1}>{row || ' '}</text>)}
+                        {log.visible.length === 0 ? (
+                            <text color="brightBlack">{current ? 'No output yet' : ' '}</text>
+                        ) : (
+                            log.visible.map((row) => <text height={1}>{row || ' '}</text>)
+                        )}
                     </box>
                 </row>
-            ) : list}
-            {problems.map((problem) => <text height={1} color="yellow">{`! ${problem}`}</text>)}
+            ) : (
+                list
+            )}
+            {problems.map((problem) => (
+                <text height={1} color="yellow">{`! ${problem}`}</text>
+            ))}
             <Details state={current} notice={notice} outdatedText={props.outdatedText} showOutput={!split} />
             <text color="brightBlack">{split ? `${props.help[0]}  PgUp/PgDn scroll log` : props.help[0]}</text>
             <text color="brightBlack">{props.help[1]}</text>
@@ -166,19 +208,19 @@ function Details({ state, notice, outdatedText, showOutput }: DetailsProps) {
     const { config, status, ports = [] } = state ?? {};
     const waitsForOtherPort = status === 'starting' && config?.port !== undefined && ports.length > 0 && !ports.includes(config.port);
     const allPorts = ports.length > 1 ? `${ports.map((port) => `:${port}`).join(' ')}  ` : '';
-    const message = showOutput
-        ? state && ([state.error, state.lastOutput].filter(Boolean).join(': ') || 'No output yet')
-        : state?.error;
+    const message = showOutput ? state && ([state.error, state.lastOutput].filter(Boolean).join(': ') || 'No output yet') : state?.error;
     return (
         <box height={2}>
             <text color="brightBlack">{state ? `${allPorts}$ ${state.config.command}` : ' '}</text>
-            {notice
-                ? <text color="red">{notice}</text>
-                : waitsForOtherPort
-                    ? <text color="yellow">{`Waiting for port ${config.port}, but it listens on ${ports.join(', ')}. Press e if that is right.`}</text>
-                    : state?.outdated
-                        ? <text color="yellow">{outdatedText}</text>
-                        : <text color={state?.error ? 'red' : undefined}>{message ?? ' '}</text>}
+            {notice ? (
+                <text color="red">{notice}</text>
+            ) : waitsForOtherPort ? (
+                <text color="yellow">{`Waiting for port ${config.port}, but it listens on ${ports.join(', ')}. Press e if that is right.`}</text>
+            ) : state?.outdated ? (
+                <text color="yellow">{outdatedText}</text>
+            ) : (
+                <text color={state?.error ? 'red' : undefined}>{message ?? ' '}</text>
+            )}
         </box>
     );
 }

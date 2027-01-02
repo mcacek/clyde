@@ -99,7 +99,9 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
 
     return (
         <box flexGrow={1}>
-            <text bold color="cyan">{title}</text>
+            <text bold color="cyan">
+                {title}
+            </text>
             <box border="round" borderColor="brightBlack" flexGrow={1}>
                 {rows.slice(first, first + visibleRows).map(({ label, input }, i) => {
                     const isActive = first + i === active;
@@ -107,8 +109,12 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
                     const { before, after } = visibleParts(isActive ? input : { ...input, cursor: 0 }, inputWidth);
                     return (
                         <row height={1}>
-                            <text width={1} color="cyan">{isActive ? '›' : ' '}</text>
-                            <text width={LABEL_WIDTH} color={isActive ? 'cyan' : 'brightBlack'}>{label}</text>
+                            <text width={1} color="cyan">
+                                {isActive ? '›' : ' '}
+                            </text>
+                            <text width={LABEL_WIDTH} color={isActive ? 'cyan' : 'brightBlack'}>
+                                {label}
+                            </text>
                             <text flexGrow={1}>{isActive ? `${before}▏${after}` : after}</text>
                         </row>
                     );

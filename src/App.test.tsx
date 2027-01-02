@@ -12,7 +12,9 @@ let workspace: Workspace;
 let screen: TestInstance;
 
 const line = (text: string) => screen.lastFrame().find((row) => row.includes(text)) ?? '';
-const show = () => { screen = render(<App workspace={workspace} cwd={dir} onQuit={() => {}} />, { width: 100, height: 20 }); };
+const show = () => {
+    screen = render(<App workspace={workspace} cwd={dir} onQuit={() => {}} />, { width: 100, height: 20 });
+};
 
 beforeEach(() => {
     dir = realpathSync(mkdtempSync(join(tmpdir(), 'clyde-')));
@@ -120,11 +122,20 @@ it('changes settings from the dashboard and the picker', () => {
 it('turns plugins on and off, along with their integrations', async () => {
     const config = join(dir, 'config', 'clyde');
     mkdirSync(config, { recursive: true });
-    writeFileSync(join(dir, 'tool.mjs'), `export default { name: 'tool', apiVersion: 1, integrations: [
-        { name: 'hook', description: 'A test', environment: () => undefined }] }`);
-    writeFileSync(join(config, 'settings.json'), JSON.stringify({ plugins: {
-        tool: { path: join(dir, 'tool.mjs'), enabled: false }, lost: { path: './lost' },
-    } }));
+    writeFileSync(
+        join(dir, 'tool.mjs'),
+        `export default { name: 'tool', apiVersion: 1, integrations: [
+        { name: 'hook', description: 'A test', environment: () => undefined }] }`,
+    );
+    writeFileSync(
+        join(config, 'settings.json'),
+        JSON.stringify({
+            plugins: {
+                tool: { path: join(dir, 'tool.mjs'), enabled: false },
+                lost: { path: './lost' },
+            },
+        }),
+    );
     await workspace.plugins.load();
     show();
     expect(line('! Plugin lost: there is no plugin at')).toBeTruthy();

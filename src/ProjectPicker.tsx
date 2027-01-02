@@ -76,17 +76,28 @@ function ProjectTable({ switcher, onOpen, onCancel, onOpenSettings, onQuit, onAd
         itemCount: projects.length,
         onSelect: (index) => open(projects[index]),
     });
-    useEffect(() => setSelectedIndex(Math.max(0, projects.findIndex((p) => p.file === switcher.currentFile))), []);
+    useEffect(
+        () =>
+            setSelectedIndex(
+                Math.max(
+                    0,
+                    projects.findIndex((p) => p.file === switcher.currentFile),
+                ),
+            ),
+        [],
+    );
     const current = projects[Math.min(selectedIndex, projects.length - 1)];
 
     useKeymap([
         { key: 'n', action: onAdd },
         {
-            key: 'd', action: () => attempt(() => {
-                if (!current) return;
-                switcher.forget(current.file);
-                setProjects(switcher.projects());
-            }),
+            key: 'd',
+            action: () =>
+                attempt(() => {
+                    if (!current) return;
+                    switcher.forget(current.file);
+                    setProjects(switcher.projects());
+                }),
         },
         { key: 'escape', action: () => onCancel?.() },
         { key: ',', action: onOpenSettings },
@@ -98,24 +109,40 @@ function ProjectTable({ switcher, onOpen, onCancel, onOpenSettings, onQuit, onAd
 
     return (
         <box flexGrow={1}>
-            <text bold color="cyan">Projects</text>
+            <text bold color="cyan">
+                Projects
+            </text>
             <box border="round" borderColor="brightBlack" flexGrow={1}>
                 <row height={1}>
                     <text width={1}> </text>
                     <text width={1}> </text>
-                    <text width={24} color="brightBlack">PROJECT</text>
-                    <text width={10} color="brightBlack">STATUS</text>
-                    <text flexGrow={1} color="brightBlack">FOLDER</text>
+                    <text width={24} color="brightBlack">
+                        PROJECT
+                    </text>
+                    <text width={10} color="brightBlack">
+                        STATUS
+                    </text>
+                    <text flexGrow={1} color="brightBlack">
+                        FOLDER
+                    </text>
                 </row>
                 {projects.slice(firstRow, firstRow + visibleRows).map((project, i) => {
                     const selected = firstRow + i === selectedIndex;
                     const { icon, color, label } = projectStatus(project);
                     return (
                         <row height={1}>
-                            <text width={1} color="cyan">{selected ? '›' : ' '}</text>
-                            <text width={1} color={color}>{icon}</text>
-                            <text width={24} bold={selected}>{project.name}</text>
-                            <text width={10} color={color}>{label}</text>
+                            <text width={1} color="cyan">
+                                {selected ? '›' : ' '}
+                            </text>
+                            <text width={1} color={color}>
+                                {icon}
+                            </text>
+                            <text width={24} bold={selected}>
+                                {project.name}
+                            </text>
+                            <text width={10} color={color}>
+                                {label}
+                            </text>
                             <text flexGrow={1}>{shortenHome(dirname(project.file))}</text>
                         </row>
                     );
@@ -123,9 +150,7 @@ function ProjectTable({ switcher, onOpen, onCancel, onOpenSettings, onQuit, onAd
                 {projects.length === 0 ? <text color="brightBlack">No projects yet. Press n to add one.</text> : null}
             </box>
             <text color="red">{notice ?? current?.error ?? ' '}</text>
-            <text color="brightBlack">
-                {`↑/↓ select  enter open  n add  d remove  , settings  ${onCancel ? 'esc back  ' : ''}q quit`}
-            </text>
+            <text color="brightBlack">{`↑/↓ select  enter open  n add  d remove  , settings  ${onCancel ? 'esc back  ' : ''}q quit`}</text>
         </box>
     );
 }

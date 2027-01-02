@@ -45,7 +45,10 @@ it('keeps services running across a switch and counts them', async () => {
     const { pid } = workspace.session!.services.getStates()[0]!;
 
     workspace.open(b);
-    expect(workspace.projects()).toMatchObject([{ name: 'b', running: 0 }, { name: 'a', running: 1 }]);
+    expect(workspace.projects()).toMatchObject([
+        { name: 'b', running: 0 },
+        { name: 'a', running: 1 },
+    ]);
     expect(() => workspace.forget(a)).toThrow('a has running processes');
 
     workspace.open(a);

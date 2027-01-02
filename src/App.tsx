@@ -19,14 +19,7 @@ export function App({ workspace, cwd, onQuit }: AppProps) {
     const openSettings = () => setInSettings(true);
 
     if (inSettings) {
-        return (
-            <SettingsView
-                store={workspace.settings}
-                plugins={workspace.plugins}
-                onClose={() => setInSettings(false)}
-                onQuit={onQuit}
-            />
-        );
+        return <SettingsView store={workspace.settings} plugins={workspace.plugins} onClose={() => setInSettings(false)} onQuit={onQuit} />;
     }
 
     // Going through the picker unmounts the dashboard, so no state carries over between projects.

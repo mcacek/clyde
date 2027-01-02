@@ -40,7 +40,7 @@ export async function resolveEnvironment(integrations: readonly Integration[], c
  * its plugin's name in front.
  */
 export async function detectProject(plugins: readonly Plugin[], dir: string): Promise<Detected | undefined> {
-    let result: Required<Omit<Detected, 'name'>> & Pick<Detected, 'name'> | undefined;
+    let result: (Required<Omit<Detected, 'name'>> & Pick<Detected, 'name'>) | undefined;
     for (const plugin of plugins) {
         let found: Detected | undefined;
         try {

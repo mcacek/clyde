@@ -19,7 +19,11 @@ export interface Log {
 /** Follow the log of one service, or of none. Changing the service starts at the end again. */
 export function useLog(services: ServiceController, name: string | undefined, width: number, height: number): Log {
     const read = () => (name === undefined ? '' : services.readLog(name));
-    const [shown, setShown] = useState<{ name?: string; raw: string; pausedAt: number | null }>(() => ({ name, raw: read(), pausedAt: null }));
+    const [shown, setShown] = useState<{ name?: string; raw: string; pausedAt: number | null }>(() => ({
+        name,
+        raw: read(),
+        pausedAt: null,
+    }));
     // Right after a change of service the state is still about the previous one.
     const current = useMemo(() => (shown.name === name ? shown : { name, raw: read(), pausedAt: null }), [shown, name]);
     const { raw, pausedAt } = current;
@@ -36,11 +40,12 @@ export function useLog(services: ServiceController, name: string | undefined, wi
     const rows = useMemo(() => toLines(raw).flatMap((line) => wrapLine(line, width)), [raw, width]);
     const end = Math.max(0, rows.length - height);
     const top = Math.min(pausedAt ?? end, end);
-    const scrollBy = (delta: number) => setShown((state) => {
-        const from = state.name === name ? state : current;
-        const next = Math.max(0, Math.min(from.pausedAt ?? end, end) + delta);
-        return { ...from, pausedAt: next >= end ? null : next };
-    });
+    const scrollBy = (delta: number) =>
+        setShown((state) => {
+            const from = state.name === name ? state : current;
+            const next = Math.max(0, Math.min(from.pausedAt ?? end, end) + delta);
+            return { ...from, pausedAt: next >= end ? null : next };
+        });
 
     return {
         visible: rows.slice(top, top + height),
@@ -52,5 +57,9 @@ export function useLog(services: ServiceController, name: string | undefined, wi
 }
 
 export function FollowLabel({ paused }: { paused: boolean }) {
-    return <text width={9} align="right" color={paused ? 'yellow' : 'green'}>{paused ? 'paused' : 'following'}</text>;
+    return (
+        <text width={9} align="right" color={paused ? 'yellow' : 'green'}>
+            {paused ? 'paused' : 'following'}
+        </text>
+    );
 }

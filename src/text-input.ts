@@ -24,14 +24,25 @@ export function editInput(input: TextInput, key: string, ctrl = false): TextInpu
     const { chars, cursor } = input;
     const without = (from: number, to: number) => ({ chars: [...chars.slice(0, from), ...chars.slice(to)], cursor: from });
     switch (ctrl ? `ctrl+${key}` : key) {
-        case 'left': return cursor > 0 ? { chars, cursor: cursor - 1 } : input;
-        case 'right': return cursor < chars.length ? { chars, cursor: cursor + 1 } : input;
-        case 'home': case 'ctrl+a': return { chars, cursor: 0 };
-        case 'end': case 'ctrl+e': return { chars, cursor: chars.length };
-        case 'backspace': case 'ctrl+h': return cursor > 0 ? without(cursor - 1, cursor) : input;
-        case 'delete': return cursor < chars.length ? without(cursor, cursor + 1) : input;
-        case 'ctrl+u': return without(0, cursor);
-        default: return input;
+        case 'left':
+            return cursor > 0 ? { chars, cursor: cursor - 1 } : input;
+        case 'right':
+            return cursor < chars.length ? { chars, cursor: cursor + 1 } : input;
+        case 'home':
+        case 'ctrl+a':
+            return { chars, cursor: 0 };
+        case 'end':
+        case 'ctrl+e':
+            return { chars, cursor: chars.length };
+        case 'backspace':
+        case 'ctrl+h':
+            return cursor > 0 ? without(cursor - 1, cursor) : input;
+        case 'delete':
+            return cursor < chars.length ? without(cursor, cursor + 1) : input;
+        case 'ctrl+u':
+            return without(0, cursor);
+        default:
+            return input;
     }
 }
 

@@ -110,7 +110,11 @@ export class Supervisor implements ServiceController {
         if (existing && isRunning(existing)) return this.adopt(existing);
 
         this.update(name, {
-            status: 'starting', pid: undefined, startedAt: undefined, error: undefined, lastOutput: undefined,
+            status: 'starting',
+            pid: undefined,
+            startedAt: undefined,
+            error: undefined,
+            lastOutput: undefined,
             lastRun: undefined,
         });
 
@@ -156,7 +160,10 @@ export class Supervisor implements ServiceController {
         if (child.pid === undefined) return;
 
         const record: RunRecord = {
-            config, pid: child.pid, identity: processIdentity(child.pid) ?? '', startedAt: Date.now(),
+            config,
+            pid: child.pid,
+            identity: processIdentity(child.pid) ?? '',
+            startedAt: Date.now(),
         };
         this.store.write(record);
         child.on('exit', () => this.refresh()); // notice sooner than the next poll
@@ -194,7 +201,14 @@ export class Supervisor implements ServiceController {
             await sleep(GROUP_POLL_MS);
         }
         this.store.clear(name);
-        this.update(name, { status: 'stopped', pid: undefined, startedAt: undefined, outdated: undefined, ports: undefined, lastRun: undefined });
+        this.update(name, {
+            status: 'stopped',
+            pid: undefined,
+            startedAt: undefined,
+            outdated: undefined,
+            ports: undefined,
+            lastRun: undefined,
+        });
     }
 
     async restart(name: string): Promise<void> {
@@ -213,7 +227,9 @@ export class Supervisor implements ServiceController {
             const state = old.get(config.name) ?? { config, status: 'stopped' };
             const launched = state.pid === undefined ? undefined : this.store.read(config.name)?.config;
             this.states.set(config.name, {
-                ...state, config, outdated: launched && !isSameConfig(launched, config),
+                ...state,
+                config,
+                outdated: launched && !isSameConfig(launched, config),
             });
         }
         for (const [name, state] of old) {
@@ -262,7 +278,10 @@ export class Supervisor implements ServiceController {
         const { name, port } = config; // as launched, which may differ from the current config
         this.update(name, {
             status: port === undefined ? 'running' : 'starting',
-            pid, startedAt, error: undefined, lastOutput: this.lastOutput(name),
+            pid,
+            startedAt,
+            error: undefined,
+            lastOutput: this.lastOutput(name),
             outdated: !isSameConfig(config, this.state(name).config),
         });
         if (port === undefined) return;
@@ -279,7 +298,12 @@ export class Supervisor implements ServiceController {
     }
 
     private refresh(): void {
-        for (const { config: { name }, status, pid, lastOutput } of this.states.values()) {
+        for (const {
+            config: { name },
+            status,
+            pid,
+            lastOutput,
+        } of this.states.values()) {
             if (pid === undefined || (status !== 'starting' && status !== 'running')) continue;
 
             const record = this.store.read(name);
@@ -299,8 +323,14 @@ export class Supervisor implements ServiceController {
         if (this.scanning || active.length === 0) return;
         this.scanning = true;
         try {
-            const found = await listeningPorts(active.map((s) => s.pid!), this.toolProcesses());
-            for (const { config: { name }, pid } of active) {
+            const found = await listeningPorts(
+                active.map((s) => s.pid!),
+                this.toolProcesses(),
+            );
+            for (const {
+                config: { name },
+                pid,
+            } of active) {
                 const current = this.states.get(name);
                 const ports = found.get(pid!);
                 // It may have been stopped or restarted during the scan.
@@ -318,8 +348,7 @@ export class Supervisor implements ServiceController {
     private settle(name: string, record: RunRecord | undefined): void {
         const exit = this.store.exit(name);
         const code = exit?.code;
-        const expected = !record || record.stopping || code === 0
-            || (code === undefined && isFromPreviousBoot(record.identity));
+        const expected = !record || record.stopping || code === 0 || (code === undefined && isFromPreviousBoot(record.identity));
         this.update(name, {
             status: expected ? 'stopped' : 'crashed',
             pid: undefined,
@@ -333,7 +362,10 @@ export class Supervisor implements ServiceController {
     }
 
     private lastOutput(name: string): string | undefined {
-        return toLines(this.store.logTail(name)).filter((line) => line.trim()).at(-1)?.trim();
+        return toLines(this.store.logTail(name))
+            .filter((line) => line.trim())
+            .at(-1)
+            ?.trim();
     }
 
     private state(name: string): ServiceState {

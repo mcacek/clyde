@@ -39,15 +39,17 @@ export function LogView({ service, status, services, onClose, onQuit }: LogViewP
     return (
         <box flexGrow={1}>
             <row height={1}>
-                <text width={1} color={color}>{icon}</text>
+                <text width={1} color={color}>
+                    {icon}
+                </text>
                 <text bold color="cyan" flexGrow={1}>{`${name} logs`}</text>
-                <text width={10} color={color}>{label}</text>
+                <text width={10} color={color}>
+                    {label}
+                </text>
                 <FollowLabel paused={paused} />
             </row>
             <box border="round" borderColor="brightBlack" flexGrow={1}>
-                {visible.length === 0
-                    ? <text color="brightBlack">No output yet</text>
-                    : visible.map((row) => <text>{row}</text>)}
+                {visible.length === 0 ? <text color="brightBlack">No output yet</text> : visible.map((row) => <text>{row}</text>)}
             </box>
             <text color="brightBlack">{'↑/↓ PgUp/PgDn scroll  Home oldest  End follow  esc back  q quit'}</text>
         </box>

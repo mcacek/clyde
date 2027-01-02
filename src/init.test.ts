@@ -25,7 +25,10 @@ it('creates an empty config without plugins', async () => {
 });
 
 it('fills the config with what is detected, and reports it', async () => {
-    writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@acme/store', scripts: { dev: 'vite --port 3000', build: 'vite build' } }));
+    writeFileSync(
+        join(dir, 'package.json'),
+        JSON.stringify({ name: '@acme/store', scripts: { dev: 'vite --port 3000', build: 'vite build' } }),
+    );
     expect(await initConfig(dir, BUILTIN_PLUGINS)).toBe(`Created ${file}\n  Services: dev (port 3000)\n  Scripts:  build`);
     expect(json()).toEqual({
         $schema: SCHEMA_URL,
@@ -41,7 +44,13 @@ it('creates an empty config when there is nothing to detect', async () => {
 });
 
 it('never overwrites a config, and creates none on failure', async () => {
-    await expect(initConfig(dir, [plugin(() => { throw new Error('oops'); })])).rejects.toThrow('test: oops');
+    await expect(
+        initConfig(dir, [
+            plugin(() => {
+                throw new Error('oops');
+            }),
+        ]),
+    ).rejects.toThrow('test: oops');
     expect(existsSync(file)).toBe(false);
     await expect(initConfig(join(dir, 'nope'))).rejects.toThrow('is not a folder');
     writeFileSync(file, 'mine');

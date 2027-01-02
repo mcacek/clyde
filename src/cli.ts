@@ -19,10 +19,7 @@ Options:
   -h, --help     Show this help
   -v, --version  Show the version`;
 
-export type Command =
-    | { type: 'open'; path?: string }
-    | { type: 'init'; path: string; detect: boolean }
-    | { type: 'print'; text: string };
+export type Command = { type: 'open'; path?: string } | { type: 'init'; path: string; detect: boolean } | { type: 'print'; text: string };
 
 /** Throws with a message fit for the user when the arguments are wrong. */
 export function parseCommand(args: string[]): Command {

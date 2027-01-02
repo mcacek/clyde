@@ -16,9 +16,13 @@ export function Confirm({ title, lines, onConfirm, onCancel }: ConfirmProps) {
     ]);
     return (
         <box flexGrow={1}>
-            <text bold color="cyan">{title}</text>
+            <text bold color="cyan">
+                {title}
+            </text>
             <box border="round" borderColor="yellow" flexGrow={1}>
-                {lines.map((line) => <text>{line}</text>)}
+                {lines.map((line) => (
+                    <text>{line}</text>
+                ))}
             </box>
             <text color="brightBlack">{'y delete  n/esc cancel'}</text>
         </box>
