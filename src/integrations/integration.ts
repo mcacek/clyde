@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 
 export type Env = Record<string, string | undefined>;
 
@@ -23,6 +24,8 @@ export interface Integration {
     name: string;
     /** One short line for the settings screen. */
     description: string;
+    /** What it sets up, such as `node`. Of the integrations that provide the same thing, only the first that applies is used. */
+    provides?: string;
     /**
      * The variables to set for a process, or undefined when the tool is not
      * installed or the folder does not use it. Runs at every start, so keep it
@@ -35,9 +38,15 @@ export interface Integration {
 /** Apply the integrations in order; each one sees the changes of those before it. */
 export async function resolveEnvironment(integrations: readonly Integration[], context: LaunchContext): Promise<Env> {
     let { env } = context;
+    const provided = new Set<string>();
     for (const integration of integrations) {
+        const { provides } = integration;
+        if (provides !== undefined && provided.has(provides)) continue;
         try {
-            env = { ...env, ...(await integration.environment({ ...context, env })) };
+            const changes = await integration.environment({ ...context, env });
+            if (!changes) continue;
+            env = { ...env, ...changes };
+            if (provides !== undefined) provided.add(provides);
         } catch (err) {
             throw new Error(`${integration.name}: ${(err as Error).message}`);
         }
@@ -56,7 +65,7 @@ export function runTool(command: string, args: string[], { cwd, env }: LaunchCon
             if (!err) resolve(stdout);
             else if (err.code as unknown === 'ENOENT') resolve(undefined);
             else if (err.killed) reject(new Error(`no answer after ${TOOL_TIMEOUT_MS / 1000} seconds`));
-            else reject(new Error(stderr.trim().replace(/^error:\s*/i, '').replace(/\s*\n\s*/g, ' ') || err.message));
+            else reject(new Error(stripVTControlCharacters(stderr).trim().replace(/^error:\s*/i, '').replace(/\s*\n\s*/g, ' ') || err.message));
         });
     });
 }

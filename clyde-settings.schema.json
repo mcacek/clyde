@@ -18,6 +18,10 @@
                 "fnm": {
                     "description": "Runs processes with the Node version their folder pins.",
                     "$ref": "#/definitions/integration"
+                },
+                "nvm": {
+                    "description": "Runs processes with the Node version in their folder's .nvmrc. Not used where fnm applies.",
+                    "$ref": "#/definitions/integration"
                 }
             }
         }
