@@ -75,8 +75,8 @@ export function Dashboard({ services, scripts, editor, problems, onOpenProjects,
         }
     };
     const openLogs = openFor((name) => ({ type: 'logs', name }));
-    const toggle = ({ config: { name }, status }: ServiceState) => {
-        void (status === 'running' || status === 'starting' ? controller.stop(name) : controller.start(name));
+    const toggle = ({ config: { name }, status: current }: ServiceState) => {
+        void (current === 'running' || current === 'starting' ? controller.stop(name) : controller.start(name));
     };
 
     if (view.type === 'logs') {

@@ -49,7 +49,7 @@ export function LogView({ service, status, services, onClose, onQuit }: LogViewP
                     ? <text color="brightBlack">No output yet</text>
                     : visible.map((row) => <text>{row}</text>)}
             </box>
-            <text color="brightBlack">↑/↓ PgUp/PgDn scroll  Home oldest  End follow  esc back  q quit</text>
+            <text color="brightBlack">{'↑/↓ PgUp/PgDn scroll  Home oldest  End follow  esc back  q quit'}</text>
         </box>
     );
 }

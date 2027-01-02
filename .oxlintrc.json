@@ -1,0 +1,14 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript", "unicorn", "oxc", "import", "vitest"],
+    "categories": { "correctness": "error", "suspicious": "error" },
+    "rules": {
+        "no-unused-vars": ["error", { "argsIgnorePattern": "^_", "ignoreRestSiblings": true }],
+        // A terminal app deals with control characters on purpose.
+        "no-control-regex": "off",
+        // These flag code that is fine as it is: local helpers, sorting a fresh copy, and plain mocks.
+        "unicorn/consistent-function-scoping": "off",
+        "unicorn/no-array-sort": "off",
+        "vitest/require-mock-type-parameters": "off"
+    }
+}

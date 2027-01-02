@@ -30,7 +30,7 @@ export function detectPackageJson(dir: string): Detected | undefined {
     try {
         json = JSON.parse(readFileSync(file, 'utf8'));
     } catch (err) {
-        throw new Error(`Cannot read ${file}: ${(err as Error).message}`);
+        throw new Error(`Cannot read ${file}: ${(err as Error).message}`, { cause: err });
     }
     if (!isObject(json)) throw new Error(`${file} must contain an object`);
 

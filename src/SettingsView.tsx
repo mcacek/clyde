@@ -96,7 +96,7 @@ export function SettingsView({ store, plugins, onClose, onQuit }: SettingsViewPr
             </box>
             <text color="brightBlack">{`Applies from the next start. Saved in ${shortenHome(store.file)}`}</text>
             <text color="red">{error ?? store.read().problem ?? ' '}</text>
-            <text color="brightBlack">↑/↓ select  enter/space turn on or off  esc back  q quit</text>
+            <text color="brightBlack">{'↑/↓ select  enter/space turn on or off  esc back  q quit'}</text>
         </box>
     );
 }

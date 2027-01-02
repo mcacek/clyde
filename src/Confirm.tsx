@@ -20,7 +20,7 @@ export function Confirm({ title, lines, onConfirm, onCancel }: ConfirmProps) {
             <box border="round" borderColor="yellow" flexGrow={1}>
                 {lines.map((line) => <text>{line}</text>)}
             </box>
-            <text color="brightBlack">y delete  n/esc cancel</text>
+            <text color="brightBlack">{'y delete  n/esc cancel'}</text>
         </box>
     );
 }

@@ -28,7 +28,7 @@ export async function resolveEnvironment(integrations: readonly Integration[], c
             env = { ...env, ...changes };
             if (provides !== undefined) provided.add(provides);
         } catch (err) {
-            throw new Error(`${integration.name}: ${(err as Error).message}`);
+            throw new Error(`${integration.name}: ${(err as Error).message}`, { cause: err });
         }
     }
     return env;

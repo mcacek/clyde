@@ -16,7 +16,13 @@
     "dev": "bun --watch src/index.tsx",
     "build": "tsup src/index.tsx --format esm",
     "start": "bun dist/index.js",
-    "test": "vitest run"
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "lint": "oxlint",
+    "lint:fix": "oxlint --fix",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check",
+    "prepare": "lefthook install"
   },
   "dependencies": {
     "@termuijs/core": "latest",
@@ -31,9 +37,14 @@
     "@termuijs/engine": "latest"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.3.0",
+    "@commitlint/config-conventional": "^21.3.0",
     "@types/bun": "latest",
     "@termuijs/testing": "latest",
     "ajv": "^8.21.0",
+    "lefthook": "^2.3.3",
+    "oxfmt": "^0.85.0",
+    "oxlint": "^1.100.0",
     "tsup": "^8.0.0",
     "typescript": "^5.3.0",
     "vitest": "^2.1.9"

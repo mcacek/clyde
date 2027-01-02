@@ -1,0 +1,9 @@
+{
+    "$schema": "./node_modules/oxfmt/configuration_schema.json",
+    "printWidth": 140,
+    "tabWidth": 4,
+    "singleQuote": true,
+    "sortPackageJson": false,
+    "ignorePatterns": ["pnpm-lock.yaml", "patches/**"],
+    "overrides": [{ "files": ["package.json", "tsconfig.json", "*.yaml", "*.yml"], "options": { "tabWidth": 2 } }]
+}

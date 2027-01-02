@@ -116,7 +116,7 @@ export function Form({ title, fields, onSubmit, onCancel }: FormProps) {
             </box>
             <text color="brightBlack">{rows[active]!.field.hint ?? ' '}</text>
             <text color="red">{error ?? ' '}</text>
-            <text color="brightBlack">↑/↓ field  enter save  esc cancel</text>
+            <text color="brightBlack">{'↑/↓ field  enter save  esc cancel'}</text>
         </box>
     );
 }
