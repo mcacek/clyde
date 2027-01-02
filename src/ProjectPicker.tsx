@@ -3,6 +3,7 @@ import { dirname } from 'node:path';
 import { useEffect, useInterval, useKeyboardNavigation, useKeymap, useState, useTerminalSize } from '@termuijs/jsx';
 import { Form } from './Form';
 import { shortenHome } from './config';
+import { Marker, Screen } from './Screen';
 import type { ProjectSummary, ProjectSwitcher } from './workspace';
 
 /** Title, borders, column titles, detail and help. */
@@ -108,7 +109,7 @@ function ProjectTable({ switcher, onOpen, onCancel, onOpenSettings, onQuit, onAd
     const firstRow = Math.max(0, Math.min(selectedIndex - visibleRows + 1, projects.length - visibleRows));
 
     return (
-        <box flexGrow={1}>
+        <Screen>
             <text bold color="cyan">
                 Projects
             </text>
@@ -131,9 +132,7 @@ function ProjectTable({ switcher, onOpen, onCancel, onOpenSettings, onQuit, onAd
                     const { icon, color, label } = projectStatus(project);
                     return (
                         <row height={1}>
-                            <text width={1} color="cyan">
-                                {selected ? '›' : ' '}
-                            </text>
+                            <Marker selected={selected} />
                             <text width={1} color={color}>
                                 {icon}
                             </text>
@@ -151,7 +150,7 @@ function ProjectTable({ switcher, onOpen, onCancel, onOpenSettings, onQuit, onAd
             </box>
             <text color="red">{notice ?? current?.error ?? ' '}</text>
             <text color="brightBlack">{`↑/↓ select  enter open  n add  d remove  , settings  ${onCancel ? 'esc back  ' : ''}q quit`}</text>
-        </box>
+        </Screen>
     );
 }
 

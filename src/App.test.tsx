@@ -38,7 +38,7 @@ it('switches projects from the dashboard', () => {
     show();
     expect(line('beta-svc')).toBeTruthy();
     screen.fireKey('o');
-    expect(line('○ beta')).toContain('›');
+    expect(line('○ beta')).toContain('▌');
     expect(line('○ alpha')).toContain(join(dir, 'alpha'));
     screen.fireKey('escape');
     expect(line('beta-svc')).toBeTruthy();
@@ -102,11 +102,11 @@ it('changes settings from the dashboard and the picker', () => {
     const saved = () => JSON.parse(readFileSync(join(dir, 'config', 'clyde', 'settings.json'), 'utf8')).integrations;
     show();
     screen.fireKey(',');
-    expect(line('node ')).toMatch(/› +on +node +Built in/);
+    expect(line('node ')).toMatch(/▌ +on +node +Built in/);
     screen.fireKey('down');
-    expect(line('fnm ')).toMatch(/› +on +fnm/);
+    expect(line('fnm ')).toMatch(/▌ +on +fnm/);
     screen.fireKey('enter');
-    expect(line('fnm ')).toMatch(/› +off +fnm/);
+    expect(line('fnm ')).toMatch(/▌ +off +fnm/);
     expect(saved()).toEqual({ fnm: { enabled: false } });
     screen.fireKey('escape');
     expect(line('beta-svc')).toBeTruthy();
@@ -146,7 +146,7 @@ it('turns plugins on and off, along with their integrations', async () => {
     expect(line('hook ')).toBe('');
     screen.pressKeys(['down', 'enter']);
     await vi.waitFor(() => expect(line('hook ')).toMatch(/on +hook +A test/));
-    expect(line('tool ')).toMatch(/› +on +tool/);
+    expect(line('tool ')).toMatch(/▌ +on +tool/);
     expect(workspace.plugins.activeIntegrations().map((i) => i.name)).toEqual(['hook']);
 });
 

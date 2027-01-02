@@ -101,6 +101,14 @@ can commit its own services and scripts:
 Services and scripts keep running when the dashboard closes, and it picks them up
 again next time. Their logs are in `~/.local/state/clyde`.
 
+## Keys
+
+The bottom line shows the main keys for the selected entry. Press `?` for all of them. `x`
+stops all running services, after asking. The counts at the top are running (`●`) and failed
+(`×`) entries, for both tabs.
+
+The terminal needs at least 60 columns and 12 rows.
+
 ## Logs
 
 On a terminal of at least 100 columns, the log of the selected service or script is shown

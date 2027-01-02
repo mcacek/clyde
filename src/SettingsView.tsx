@@ -3,6 +3,7 @@ import { useKeyboardNavigation, useKeymap, useState } from '@termuijs/jsx';
 import { shortenHome } from './config';
 import type { PluginHost } from './plugin-host';
 import { integrationsOf, isEnabled } from './plugins';
+import { Marker, Screen } from './Screen';
 import type { SettingsStore } from './settings';
 
 export interface SettingsViewProps {
@@ -84,9 +85,7 @@ export function SettingsView({ store, plugins, onClose, onQuit }: SettingsViewPr
                 const problem = row.name === loading ? undefined : row.problem;
                 return (
                     <row height={1}>
-                        <text width={2} color="cyan">
-                            {selected ? '›' : ' '}
-                        </text>
+                        <Marker selected={selected} />
                         <text width={5} color={row.enabled ? 'green' : 'brightBlack'}>
                             {row.enabled ? 'on' : 'off'}
                         </text>
@@ -103,7 +102,7 @@ export function SettingsView({ store, plugins, onClose, onQuit }: SettingsViewPr
     ];
 
     return (
-        <box flexGrow={1}>
+        <Screen>
             <text bold color="cyan">
                 Settings
             </text>
@@ -115,6 +114,6 @@ export function SettingsView({ store, plugins, onClose, onQuit }: SettingsViewPr
             <text color="brightBlack">{`Applies from the next start. Saved in ${shortenHome(store.file)}`}</text>
             <text color="red">{error ?? store.read().problem ?? ' '}</text>
             <text color="brightBlack">{'↑/↓ select  enter/space turn on or off  esc back  q quit'}</text>
-        </box>
+        </Screen>
     );
 }

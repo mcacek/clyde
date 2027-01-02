@@ -1,6 +1,7 @@
 /** @jsxImportSource @termuijs/jsx */
 import { useKeymap, useTerminalSize } from '@termuijs/jsx';
 import { FollowLabel, useLog } from './LogPane';
+import { Screen } from './Screen';
 import type { StatusLabel } from './status';
 import type { ServiceController, ServiceState } from './supervisor';
 
@@ -37,7 +38,7 @@ export function LogView({ service, status, services, onClose, onQuit }: LogViewP
 
     const { icon, color, label } = status;
     return (
-        <box flexGrow={1}>
+        <Screen>
             <row height={1}>
                 <text width={1} color={color}>
                     {icon}
@@ -52,6 +53,6 @@ export function LogView({ service, status, services, onClose, onQuit }: LogViewP
                 {visible.length === 0 ? <text color="brightBlack">No output yet</text> : visible.map((row) => <text>{row}</text>)}
             </box>
             <text color="brightBlack">{'↑/↓ PgUp/PgDn scroll  Home oldest  End follow  esc back  q quit'}</text>
-        </box>
+        </Screen>
     );
 }

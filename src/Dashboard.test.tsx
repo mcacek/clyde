@@ -7,6 +7,7 @@ const size = vi.hoisted(() => ({ cols: 0, rows: 0 }));
 vi.mock('@termuijs/jsx', async (original) => ({ ...(await original<typeof import('@termuijs/jsx')>()), useTerminalSize: () => size }));
 
 import { Dashboard, formatDuration } from './Dashboard';
+import { fitHints } from './ProcessList';
 import type { EntryDraft } from './config-editor';
 import type { ServiceState } from './supervisor';
 
@@ -108,7 +109,7 @@ afterEach(() => screen.unmount());
 
 describe('Dashboard', () => {
     it('shows the status of every service', () => {
-        expect(line('Shop')).toContain('1/3 running, 1 crashed');
+        expect(line('Shop')).toMatch(/\[Services\] +● 1\/3 +× 1 +Scripts +● 1\/4 +× 1/);
         expect(line('● api')).toMatch(/running\s+3000\s+4242\s+2m 5s/);
         expect(line('○ web')).toMatch(/stopped\s+-\s+-\s+-/);
         expect(line('× worker')).toContain('crashed');
@@ -117,14 +118,14 @@ describe('Dashboard', () => {
     it('shows details for the selected service', () => {
         expect(screen.renderToString()).toContain('$ run-api');
         screen.fireKey('up'); // wraps to the last service
-        expect(line('worker')).toContain('›');
+        expect(line('worker')).toContain('▌');
         expect(screen.renderToString()).toContain('exit code 1: boom');
     });
 
     it('re-renders when a service changes', async () => {
         states = [states[0]!, service('web', { status: 'running', pid: 1, startedAt: Date.now() }), states[2]!];
         notify();
-        await screen.waitFor(() => expect(line('Shop')).toContain('2/3 running'));
+        await screen.waitFor(() => expect(line('Shop')).toContain('● 2/3'));
     });
 
     it('starts and stops services from the keyboard', () => {
@@ -136,12 +137,79 @@ describe('Dashboard', () => {
 
         vi.clearAllMocks();
         screen.fireKey('a');
-        screen.fireKey('x');
         expect(start.mock.calls).toEqual([['api'], ['web'], ['worker']]);
-        expect(stop.mock.calls).toEqual([['api'], ['web'], ['worker']]);
 
         screen.fireKey('q');
         expect(onQuit).toHaveBeenCalledOnce();
+    });
+});
+
+it('asks before stopping all services that run', async () => {
+    screen.fireKey('down');
+    screen.fireKey('x');
+    expect(line('Stop 1 service?')).toBeTruthy();
+    expect(line('y stop')).toBeTruthy();
+    screen.fireKey('n');
+    expect(stop).not.toHaveBeenCalled();
+    await screen.waitFor(() => expect(line('○ web')).toContain('▌')); // the selection is restored
+    screen.pressKeys(['x', 'y']);
+    expect(stop.mock.calls).toEqual([['api']]);
+
+    states = [service('api')];
+    notify();
+    await screen.waitFor(() => expect(line('Shop')).toContain('○ 0/1'));
+    screen.fireKey('x');
+    expect(line('Stop')).toBe('');
+});
+
+describe('key hints', () => {
+    it('depend on the selected entry', () => {
+        expect(line('? all keys')).toContain('s stop  r restart');
+        screen.fireKey('down');
+        expect(line('? all keys')).toContain('s start  l log');
+        screen.fireKey('tab');
+        expect(line('? all keys')).toContain('enter run');
+    });
+
+    it('leave out what does not fit, but never the way to the others', () => {
+        expect(fitHints(['s stop', 'r restart'], 80)).toBe('s stop  r restart  ? all keys  q quit');
+        expect(fitHints(['s stop', 'r restart'], 30)).toBe('s stop  ? all keys  q quit');
+        expect(fitHints(['s stop'], 5)).toBe('? all keys  q quit');
+    });
+
+    it('are all listed on the help screen', () => {
+        screen.fireKey('?');
+        expect(line('stop all')).toMatch(/x +stop all/);
+        expect(line('rename project')).toMatch(/p +rename project/);
+        screen.fireKey('x'); // only explained here
+        expect(line('Stop 1')).toBe('');
+        screen.fireKey('?');
+        expect(line('Shop')).toBeTruthy();
+    });
+});
+
+describe('a small terminal', () => {
+    afterEach(() => void Object.assign(size, { cols: 0, rows: 0 }));
+
+    it('asks for more room, and keeps what was typed', () => {
+        screen.fireKey('n');
+        screen.typeText('abc');
+        Object.assign(size, { cols: 59, rows: 24 });
+        screen.fireKey('down');
+        expect(line('Terminal too small')).toBeTruthy();
+        expect(line('59x24, needs 60x12')).toBeTruthy();
+        expect(line('New service')).toBe('');
+        Object.assign(size, { cols: 60, rows: 12 });
+        screen.fireKey('up');
+        expect(line('Name')).toContain('abc');
+    });
+
+    it('scrolls the help', () => {
+        Object.assign(size, { cols: 60, rows: 12 });
+        screen.fireKey('?');
+        expect(line('settings')).toBe('');
+        screen.pressKeys(['down', 'down', 'down', 'down']);
+        expect(line('settings')).toBeTruthy();
     });
 });
 
@@ -175,7 +243,7 @@ describe('LogView', () => {
         screen.fireKey('s'); // list shortcuts are inactive here
         expect(start).not.toHaveBeenCalled();
         screen.fireKey('escape');
-        await screen.waitFor(() => expect(line('○ web')).toContain('›'));
+        await screen.waitFor(() => expect(line('○ web')).toContain('▌'));
     });
 
     it('says so when there is no output', () => {
@@ -265,7 +333,7 @@ describe('scripts tab', () => {
 
     it('shows how each script last ended', () => {
         expect(line('Shop')).toContain('[Scripts]');
-        expect(line('Shop')).toContain('1/4 running, 1 failed');
+        expect(line('Shop')).toMatch(/● 1\/3 +× 1 .*● 1\/4 +× 1/);
         expect(line('√ migrate')).toMatch(/done\s+9s\s+1m 0s ago/);
         expect(line('× seed')).toMatch(/failed\s+0s\s+8s ago/);
         expect(line('● backup')).toMatch(/running\s+3s\s+-/);
@@ -303,9 +371,9 @@ describe('scripts tab', () => {
         screen.fireKey('down');
         screen.fireKey('tab');
         expect(line('Shop')).toContain('[Services]');
-        await screen.waitFor(() => expect(line('● api')).toContain('›'));
+        await screen.waitFor(() => expect(line('● api')).toContain('▌'));
         screen.fireKey('tab');
-        await screen.waitFor(() => expect(line('× seed')).toContain('›'));
+        await screen.waitFor(() => expect(line('× seed')).toContain('▌'));
     });
 });
 
@@ -320,7 +388,7 @@ describe('includes', () => {
         screen.pressKeys(['escape', 'down', 'e']);
         expect(line('Edit web')).toContain('/web/clyde.json');
         screen.fireKey('escape');
-        await screen.waitFor(() => expect(line('○ web')).toContain('›')); // the selection is restored
+        await screen.waitFor(() => expect(line('○ web')).toContain('▌')); // the selection is restored
         screen.fireKey('d');
         expect(line('every project using it')).toBeTruthy();
         expect(line('/web/clyde.json')).toBeTruthy();
@@ -332,7 +400,7 @@ describe('ports', () => {
         states = [service('api', { status: 'running', pid: 1, startedAt: Date.now(), ...patch })];
         states[0]!.config.port = port;
         notify();
-        await screen.waitFor(() => expect(line('Shop')).toContain('/1 running'));
+        await screen.waitFor(() => expect(line('Shop')).toMatch(/[01]\/1 /));
         return line('● api') || line('api');
     };
 
@@ -400,7 +468,7 @@ describe('next to the list on a wide terminal', () => {
         expect(line('line 50.')).toBe('');
         screen.fireKey('home');
         expect(line('line 1.')).toBeTruthy();
-        expect(line('● api')).toContain('›');
+        expect(line('● api')).toContain('▌');
         screen.fireKey('end');
         expect(line('api log')).toContain('following');
 
