@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { afterEach, expect, it, vi } from 'vitest';
-import { findOwners, listeningPorts, parseLsof, parseProcNet } from './ports';
+import { commandsFromPs, findOwners, listeningPorts, parseLsof, parseProcNet } from './ports';
 
 let child: ChildProcess | undefined;
 afterEach(() => {
@@ -24,6 +24,14 @@ it('finds the ports of a group, including a child that left it', async () => {
 
     expect(await listeningPorts([child.pid!])).toEqual(new Map([[child.pid!, ports.sort((a, b) => a - b)]]));
     expect(await listeningPorts([])).toEqual(new Map());
+
+    // Matches only the child, whose code starts with that. Twice, as a global pattern keeps state.
+    const own = Number(output.trim().split('\n')[0]);
+    for (const pattern of [/ -e process\.stdin/g, / -e process\.stdin/g]) {
+        expect(await listeningPorts([child.pid!], [/no match/, pattern])).toEqual(new Map([[child.pid!, [own]]]));
+    }
+    expect(await listeningPorts([child.pid!], [/createServer/])).toEqual(new Map());
+    expect(await commandsFromPs([child.pid!])).toEqual([[child.pid!, expect.stringContaining('createServer')]]);
 });
 
 it('assigns processes to groups through their ancestors, and survives a loop', () => {

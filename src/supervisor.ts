@@ -75,6 +75,8 @@ export class Supervisor implements ServiceController {
         private readonly killAfterMs = 5000,
         /** Asked at every start, so a change of settings applies to the next one. */
         private readonly integrations: () => readonly Integration[] = () => [],
+        /** Command lines of processes whose ports are not the service's own. */
+        private readonly toolProcesses: () => readonly RegExp[] = () => [],
     ) {
         this.states = new Map(services.map((config) => [config.name, { config, status: 'stopped' }]));
         for (const record of store.list()) this.hydrate(record);
@@ -297,7 +299,7 @@ export class Supervisor implements ServiceController {
         if (this.scanning || active.length === 0) return;
         this.scanning = true;
         try {
-            const found = await listeningPorts(active.map((s) => s.pid!));
+            const found = await listeningPorts(active.map((s) => s.pid!), this.toolProcesses());
             for (const { config: { name }, pid } of active) {
                 const current = this.states.get(name);
                 const ports = found.get(pid!);

@@ -68,6 +68,11 @@ export class PluginHost {
         return integrationsOf(this.active()).filter((integration) => isEnabled(integration, settings));
     }
 
+    /** Recognizes processes whose ports are not those of a service. */
+    toolProcesses(): RegExp[] {
+        return this.active().flatMap((plugin) => plugin.toolProcesses ?? []);
+    }
+
     /** What the user should know, also about the settings themselves. */
     problems(): string[] {
         const { problem } = this.settings.read();
@@ -153,7 +158,10 @@ function checkPlugin(value: unknown, name: string): Plugin {
     if (value.name !== name) throw new Error(`it is named ${String(value.name)}, so list it under that name`);
     if (value.detect !== undefined && typeof value.detect !== 'function') throw new Error('detect must be a function');
 
-    const { integrations = [] } = value;
+    const { integrations = [], toolProcesses = [] } = value;
+    if (!Array.isArray(toolProcesses) || !toolProcesses.every((it) => it instanceof RegExp)) {
+        throw new Error('toolProcesses must be a list of regular expressions');
+    }
     if (!Array.isArray(integrations)) throw new Error('integrations must be a list');
     const names = new Set<unknown>();
     for (const integration of integrations as unknown[]) {

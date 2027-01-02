@@ -68,7 +68,13 @@ export class Workspace implements ProjectSwitcher {
         this.close();
         const stateDir = projectStateDir(project.file);
         const supervise = (entries: ServiceConfig[], dir: string) => (
-            new Supervisor(entries, new RunStore(dir), undefined, () => this.plugins.activeIntegrations())
+            new Supervisor(
+                entries,
+                new RunStore(dir),
+                undefined,
+                () => this.plugins.activeIntegrations(),
+                () => this.plugins.toolProcesses(),
+            )
         );
         const services = supervise(project.services, stateDir);
         const scripts = supervise(project.scripts, join(stateDir, 'scripts'));

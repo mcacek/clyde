@@ -19,6 +19,12 @@ export interface Plugin {
      */
     detect?(context: DetectContext): Detected | undefined | Promise<Detected | undefined>;
     integrations?: readonly Integration[];
+    /**
+     * Recognizes processes of a tool by their command line, such as a build tool
+     * that starts the actual service. Ports that they open for themselves are not
+     * shown. Those of the processes they start are.
+     */
+    toolProcesses?: readonly RegExp[];
 }
 
 /** Gives a plugin its types. */

@@ -130,10 +130,12 @@ These two come from the built-in Node plugin, see below.
 
 ## Plugins
 
-Everything that is specific to a technology lives in a plugin. A plugin can do two things:
+Everything that is specific to a technology lives in a plugin. A plugin can:
 
 - **detect** services and scripts for `clyde init --detect`
 - add **integrations**, which set up the environment of each process
+- name **tool processes**, such as a build tool that starts the service, so that ports they
+  open for themselves are not shown
 
 The one for Node ships with clyde, in `plugins/node`. To support something else, write a
 plugin in a folder of your own, such as `~/clyde-python/index.ts`:
