@@ -8,6 +8,7 @@ import { findUp, runTool, type Integration } from './integration';
 export const fnm: Integration = {
     name: 'fnm',
     description: 'Run with the Node version the folder pins',
+    provides: 'node',
     async environment(context) {
         // Without a version file fnm would switch to its default version.
         const { cwd, env } = context;

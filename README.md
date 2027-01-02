@@ -119,6 +119,9 @@ the same job for the folder each process runs in:
   `engines` in package.json if fnm is set up for that (`FNM_RESOLVE_ENGINES=true`).
   Corepack's `pnpm` and `yarn` come along with it. If the version is not installed, the
   process does not start and the dashboard says why.
+- **nvm**: uses the Node version from the closest `.nvmrc`, in the same way. It is skipped
+  where fnm applies, so if you have both and prefer nvm, turn fnm off in the settings.
+  Loading nvm adds a fraction of a second to every start.
 
 An integration only acts if the tool is installed and the folder uses it. A service's own
 `env` always wins. All are on by default, and can be turned off in the settings.

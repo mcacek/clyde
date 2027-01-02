@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { enabledIntegrations } from '.';
 import { fnm } from './fnm';
+import { nvm } from './nvm';
 import { resolveEnvironment, type Env, type Integration } from './integration';
 
 let dir: string;
@@ -30,6 +31,15 @@ describe('resolveEnvironment', () => {
         ], { cwd, env });
         expect(result).toEqual({ ...env, A: '1', B: '12' });
         expect(env).not.toHaveProperty('A');
+    });
+
+    it('uses only the first of those that provide the same thing', async () => {
+        const node = (name: string, result: Env | undefined) => ({ ...integration(name, async () => result), provides: 'node' });
+        const unused = { ...integration('unused', async () => { throw new Error('should not run'); }), provides: 'node' };
+        const result = await resolveEnvironment([
+            node('not here', undefined), node('first', { NODE: 'first' }), unused, integration('other', async () => ({ A: '1' })),
+        ], { cwd, env });
+        expect(result).toEqual({ ...env, NODE: 'first', A: '1' });
     });
 
     it('names the integration that failed', async () => {
@@ -76,7 +86,46 @@ describe('fnm', () => {
     });
 });
 
+describe('nvm', () => {
+    /** Stands in for nvm.sh: defines the shell function, which prepends a folder to PATH. */
+    const install = (folder: string, body = `echo "Now using node"; NVM_BIN=/nvm/bin; NVM_INC=/nvm/include; PATH="/nvm/bin:$PATH"`) => {
+        mkdirSync(join(dir, folder), { recursive: true });
+        writeFileSync(join(dir, folder, 'nvm.sh'), `echo loading\nnvm() {\n${body}\n}\n`);
+        return join(dir, folder);
+    };
+    const pin = (name = '.nvmrc') => writeFileSync(join(dir, 'repo', name), '20');
+    beforeEach(() => { env.HOME = join(dir, 'home'); });
+
+    it.each([
+        ['home/.nvm', {}],
+        ['home/.config/nvm', {}],
+        ['custom', { NVM_DIR: 'custom' }],
+    ])('uses the version in a parent folder\'s .nvmrc, with nvm in %s', async (folder, extra: { NVM_DIR?: string }) => {
+        const NVM_DIR = install(folder);
+        if (extra.NVM_DIR) env.NVM_DIR = join(dir, extra.NVM_DIR);
+        pin();
+        expect(await nvm.environment({ cwd, env })).toEqual({
+            PATH: `/nvm/bin:${env.PATH}`, NVM_DIR, NVM_BIN: '/nvm/bin', NVM_INC: '/nvm/include',
+        });
+    });
+
+    it('does nothing without an .nvmrc, or without nvm', async () => {
+        pin();
+        expect(await nvm.environment({ cwd, env })).toBeUndefined();
+        install('home/.nvm', 'return 1');
+        rmSync(join(dir, 'repo', '.nvmrc'));
+        pin('.node-version'); // nvm does not read this one
+        expect(await nvm.environment({ cwd, env })).toBeUndefined();
+    });
+
+    it('reports a version that is not installed, without colors', async () => {
+        install('home/.nvm', `printf '\\033[31mN/A: version "v20" is not yet installed.\\033[0m\\n\\nRun nvm install\\n' >&2; return 3`);
+        pin();
+        await expect(nvm.environment({ cwd, env })).rejects.toThrow(/^N\/A: version "v20" is not yet installed\. Run nvm install$/);
+    });
+});
+
 it('can be turned off by name', () => {
-    expect(enabledIntegrations({ integrations: {} }).map((i) => i.name)).toEqual(['fnm']);
-    expect(enabledIntegrations({ integrations: { fnm: { enabled: false } } })).toEqual([]);
+    expect(enabledIntegrations({ integrations: {} }).map((i) => i.name)).toEqual(['fnm', 'nvm']);
+    expect(enabledIntegrations({ integrations: { fnm: { enabled: false } } }).map((i) => i.name)).toEqual(['nvm']);
 });
